@@ -1,0 +1,6 @@
+[
+  {"actors":10,"events":10,"elapsed_ms":0.094,"digest":"5ef7b07dccaa3211f0a33cac1898e9c8f60e85b26636547c191c4f7a07cb083c"},
+  {"actors":100,"events":100,"elapsed_ms":0.269,"digest":"07daada4d12292581054d05d6901a585b69029a2fc0ccf82b51f73874a3e5842"},
+  {"actors":1000,"events":1000,"elapsed_ms":2.543,"digest":"1bd225995e882f7398ed6fc9bcdc6188b957c59c3ddd07464a44408ce108b381"},
+  {"actors":10000,"events":10000,"elapsed_ms":27.619,"digest":"7ff4cc5b67b70f28170938a5c42121201484d546a517217c75b9856d84d61319"}
+]

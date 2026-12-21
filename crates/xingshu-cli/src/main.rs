@@ -46,6 +46,7 @@ fn usage() {
     eprintln!("  xingshu replay-check [--scenario <name>]");
     eprintln!("  xingshu m1-demo");
     eprintln!("  xingshu m2-diff");
+    eprintln!("  xingshu bench");
     eprintln!("  xingshu check-path --root <dir> --rel <path>");
 }
 
@@ -205,6 +206,47 @@ fn main() -> ExitCode {
             } else {
                 ExitCode::FAILURE
             }
+        }
+        "bench" => {
+            use std::time::Instant;
+            use xingshu_core::{
+                ActionPayload, ActorId, BranchId, Command, ControlToken, RequestId, ResourceId,
+                World, WorldConfig, WorldId, WorldTick, verify_world_invariants,
+            };
+            let res = ResourceId("unit".to_string());
+            let tiers = [10usize, 100, 1_000, 10_000];
+            println!("[");
+            for (i, &n) in tiers.iter().enumerate() {
+                let start = Instant::now();
+                let mut w = World::new_empty(WorldConfig::empty_default("bench-001", 2026));
+                for id in 0..n as u64 {
+                    w.grant_control(ActorId(id), ControlToken(1));
+                    let _ = w.enqueue(Command {
+                        world_id: WorldId("bench-001".to_string()),
+                        branch_id: BranchId("main".to_string()),
+                        actor_id: ActorId(id),
+                        control_token: ControlToken(1),
+                        request_id: RequestId(format!("m-{id}")),
+                        due_tick: WorldTick(1),
+                        priority: 0,
+                        payload: ActionPayload::Mint {
+                            to: ActorId(id),
+                            resource: res.clone(),
+                            amount: 10,
+                        },
+                    });
+                }
+                let exec = w.step_to(WorldTick(2)).expect("step_to");
+                let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+                verify_world_invariants(&w).expect("invariants");
+                let comma = if i + 1 < tiers.len() { "," } else { "" };
+                println!(
+                    "  {{\"actors\":{n},\"events\":{exec},\"elapsed_ms\":{elapsed_ms:.3},\"digest\":\"{}\"}}{comma}",
+                    w.state_digest()
+                );
+            }
+            println!("]");
+            ExitCode::SUCCESS
         }
         "check-path" => {
             let Some(root) = get_arg(&args, "--root") else {
