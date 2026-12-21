@@ -29,6 +29,8 @@
 | [crates/xingshu-pack-factory](crates/xingshu-pack-factory/Cargo.toml) | M5 | 独立区域与工厂规则包：区域容量隔离、双端中继原子扣费、矿脉守恒、最大余额法比例分配（`137`、`5:3:2` → `69/41/27`）、断供备用线切换 | 4 个集成测试（R47/R48/R50/R51） |
 | [crates/xingshu-pack-econ](crates/xingshu-pack-econ/Cargo.toml) | M6 | 独立经济与组织规则包：快照权重投票与撤权/覆盖、多签去重与日限额防拆单、双案防超支冻结、解散先清债再分配 | 4 个集成测试（R15/R17/R18/R78） |
 | [crates/xingshu-pack-recipe](crates/xingshu-pack-recipe/Cargo.toml) | 配方/炼丹 | 独立轻量转换规则包：整数质量守恒、温度等环境边界校验、原子消耗与产出/副产物 | 1 个集成测试 |
+| [crates/xingshu-pack-contract](crates/xingshu-pack-contract/Cargo.toml) | 合同与委托 | 独立合同/委托规则包：有限授权额度/到期/撤权、双边托管合同履约与违约退还 | 2 个集成测试（R32/R37） |
+| [crates/xingshu-pack-intel](crates/xingshu-pack-intel/Cargo.toml) | 情报传播 | 独立情报与消息规则包：`reveal_tick` 延迟、截信、转述跳数与篡改、接收投影隐藏真实性标记 | 1 个集成测试（R40） |
 | [crates/xingshu-store-sqlite](crates/xingshu-store-sqlite/Cargo.toml) | 持久化 | 独立 SQLite 适配器（`rusqlite` bundled）：WAL + FULL、`BEGIN IMMEDIATE` 单事务原子提交事件/回执/outbox、`PRAGMA integrity_check` 与版本拒载、多世界/分支隔离、迁移前备份校验、`verify_recovery` D2 恢复校验 | 4 个集成测试（E11–E14、E22 D2） |
 
 **文档与脚本**：
@@ -48,7 +50,7 @@ cargo run --release --offline --bin xingshu -- bench
 ```
 
 - **格式与静态检查**：`cargo fmt` 与 `clippy -D warnings` 全部通过（**零警告**）。
-- **测试总计**：**43/43 通过**（`xingshu-core` 22 + `xingshu-cli` 1 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-pack-recipe` 1 + `xingshu-store-sqlite` 4）。
+- **测试总计**：**46/46 通过**（10 个 crate：`xingshu-core` 22 + `xingshu-cli` 1 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-pack-recipe` 1 + `xingshu-pack-contract` 2 + `xingshu-pack-intel` 1 + `xingshu-store-sqlite` 4）。
 - **跨盘纯英文迁移与丢弃缓存重建（E01 / E02 / E04 / E05）**：已将源码与 `Cargo.lock` 复制到 `D:\temp\xingshu_e01_mig`（不含 `target/`），从子目录 `crates\xingshu-cli` 执行 `pwsh -File ../../scripts/check.ps1` 全部离线通过，7 组 M0 回放摘要逐位一致。
 - **E18 解耦复验**：仅编译测试 `xingshu-core` + `xingshu-cli`（18/18 通过），完全不依赖农田、工厂、经济或自主角色包。
 - **M7 Benchmark-001（Release 单机核心单步基准，非联网承载承诺）**：
