@@ -117,6 +117,33 @@ impl World {
         self.rng.peek_derived(domain_tag, key)
     }
 
+    /// Check whether `(actor, token)` is currently authorized on this world.
+    pub fn has_valid_control(&self, actor: ActorId, token: ControlToken) -> bool {
+        self.control_tokens.get(&actor).copied() == Some(token)
+    }
+
+    /// Record a private/delayed fact whose lawful reveal time may be after `self.now`.
+    /// Intended for core/dev scenarios only; never exposed through `PublicAction` (E15, E28).
+    pub fn record_delayed_fact(
+        &mut self,
+        actor_id: ActorId,
+        reveal_tick: RevealTick,
+        kind: impl Into<String>,
+        detail: impl Into<String>,
+    ) -> EventSeq {
+        let event_seq = self.alloc_event_seq();
+        self.events.push(BusinessEvent {
+            event_seq,
+            world_tick: self.now,
+            reveal_tick,
+            actor_id,
+            request_id: crate::id::RequestId(format!("fact-{}", event_seq.0)),
+            kind: kind.into(),
+            detail: detail.into(),
+        });
+        event_seq
+    }
+
     /// Register or rotate an actor's active control token.
     /// Old tokens become invalid for new commands.
     pub fn grant_control(&mut self, actor: ActorId, token: ControlToken) {

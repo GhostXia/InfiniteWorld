@@ -10,6 +10,7 @@ pub mod digest;
 pub mod error;
 pub mod event;
 pub mod id;
+pub mod protocol;
 pub mod resource;
 pub mod rng;
 pub mod world;
@@ -21,6 +22,11 @@ pub use error::{CoreError, ErrorCode};
 pub use event::{ActionPayload, BusinessEvent, EventOrderKey, Receipt, ReceiptStatus};
 pub use id::{
     ActorId, BranchId, ControlToken, EntityId, EventSeq, RequestId, RequestKey, ResourceId, WorldId,
+};
+pub use protocol::{
+    AuthContext, MAX_SUBSCRIBE_BATCH, ObservationSnapshot, OpaqueCursor, PROTOCOL_VERSION,
+    ProtocolDescriptor, ProtocolError, ProtocolErrorCode, PublicAction, SubscribeBatch, act,
+    describe, observe, subscribe,
 };
 pub use resource::{
     AccountBalance, LedgerEntry, LedgerReason, MutationMeta, ResourceLedger, ResourceTotals,

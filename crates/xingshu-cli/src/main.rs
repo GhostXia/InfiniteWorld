@@ -44,6 +44,7 @@ fn usage() {
         "  xingshu run-m0 [--scenario <all|empty|contention|swap-order|retry-dedup|conservation|rng-isolation|deferred-cancel>]"
     );
     eprintln!("  xingshu replay-check [--scenario <name>]");
+    eprintln!("  xingshu m1-demo");
     eprintln!("  xingshu check-path --root <dir> --rel <path>");
 }
 
@@ -137,6 +138,48 @@ fn main() -> ExitCode {
             } else {
                 ExitCode::FAILURE
             }
+        }
+        "m1-demo" => {
+            use xingshu_core::{
+                ActorId, AuthContext, BranchId, ControlToken, PublicAction, RequestId, ResourceId,
+                RevealTick, World, WorldConfig, WorldId, WorldTick, act, describe, observe,
+                subscribe,
+            };
+            let res = ResourceId("water".to_string());
+            let mut w = World::new_empty(WorldConfig::empty_default("m1-demo", 2026));
+            w.grant_control(ActorId(1), ControlToken(1));
+            w.grant_control(ActorId(2), ControlToken(1));
+            let a1 = AuthContext {
+                world_id: WorldId("m1-demo".to_string()),
+                branch_id: BranchId("main".to_string()),
+                actor_id: ActorId(1),
+                control_token: ControlToken(1),
+            };
+            let desc = describe(&w, &a1).expect("describe");
+            let snap = observe(&w, &a1, std::slice::from_ref(&res)).expect("observe");
+            w.record_delayed_fact(ActorId(1), RevealTick(10), "wilt", "delayed notice");
+            let r = act(
+                &mut w,
+                &a1,
+                RequestId("demo-1".to_string()),
+                WorldTick(1),
+                0,
+                PublicAction::CancelTask { task_id: 999 },
+            )
+            .expect("act");
+            let before = subscribe(&w, &a1, &snap.cursor, 10).expect("before");
+            w.step_to(WorldTick(10)).expect("step_to");
+            let after = subscribe(&w, &a1, &before.next_cursor, 10).expect("after");
+            println!(
+                "{{\"protocol\":\"{}\",\"actions\":{},\"act_status\":\"{:?}\",\"before_reveal\":{},\"after_reveal\":{},\"digest\":\"{}\"}}",
+                desc.protocol_version,
+                desc.public_actions.len(),
+                r.status,
+                before.events.len(),
+                after.events.len(),
+                w.state_digest()
+            );
+            ExitCode::SUCCESS
         }
         "check-path" => {
             let Some(root) = get_arg(&args, "--root") else {
