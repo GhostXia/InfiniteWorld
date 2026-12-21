@@ -1,6 +1,6 @@
 # 星枢开发进度
 
-**当前已完成 M0 世界核心（`a26ced6`）、M1 协议层草案 0.1（`fa7ceb0`）与 M2 契约与差分验证（全部本地提交，未推送）。** 尚未接入 M3 SQLite 正式持久化、网络传输或图形界面。
+**当前已完成 M0 世界核心（`a26ced6`）、M1 协议层草案 0.1（`fa7ceb0`）、M2 契约与差分验证（`7e7d417`）与 M3 独立农田规则包及版本化原子持久化（全部本地提交，未推送）。** 尚未接入 M4 自主角色、SQLite 多表事务后端、网络传输或图形界面。
 
 ## 接手顺序
 
@@ -31,7 +31,12 @@
   - `protocol.rs`（M1，协议草案 `0.1`）：四类公开调用 `describe` / `observe` / `act` / `subscribe`、`PublicAction`（隔离 `Mint`/改钟/读档/全知查询/代码执行）、按 `(reveal_tick, event_seq)` 排序的不透明游标 `OpaqueCursor`（防止晚到高序号事件跳过早先延迟事实）、撤权即停旧游标。
   - `contract.rs`（M2）：`TraceStep`、`TraceDiff`、`extract_trace`、`diff_traces`（定位重复扣减/漏事件/字段篡改的首个差异）与 `verify_world_invariants`（守恒、`event_seq` 连续性、时间单调性）。
   - `error.rs`：稳定错误码 `ErrorCode` 与 `CoreError`。
-- [crates/xingshu-cli](crates/xingshu-cli/Cargo.toml)：无界面运行入口 `xingshu`
+- [crates/xingshu-pack-farm](crates/xingshu-pack-farm/Cargo.toml)：独立可插拔农田规则包（M3，**不侵入 `xingshu-core`**，验证 E18 分离）
+  - `model.rs`：生长时间线（`GrowthRate`/`advance`/`reference_advance`/`resolve_simultaneous`），覆盖 v1.5 附录 A 与 R28–R29；世代号防旧成熟任务误触发（E25）。
+  - `repair.rs`：修复动作与幂等回执（窗口 `[180, 255)`、`Denied` 不留回执、`Reject` 终局不因补货改变、异参 `Conflict`）。
+  - `store.rs`：版本化原子文件快照持久化（临时文件 + `sync_all` + 替换 + SHA-256 校验和，损坏/不兼容拒载且不改原件）；`ponytail:` 注明跨模块事务需升级 SQLite。
+  - [tests/m3_farm.rs](crates/xingshu-pack-farm/tests/m3_farm.rs)：M3 验收测试（5 个，含 5,748 组同刻冲突有序对与原子持久化/损坏拒载）。
+- [crates/xingshu-cli](crates/xingshu-cli/Cargo.toml)：无界面运行入口 `xingshu`（不依赖 `xingshu-pack-farm`）
   - `paths.rs`：相对路径边界校验 `resolve_under_root`（拒绝绝对路径、`..` 与越界符号链接）。
   - `scenarios.rs`：M0 固定验证场景（`empty`、`contention`、`swap-order`、`retry-dedup`、`conservation`、`rng-isolation`、`deferred-cancel`）。
   - `main.rs`：子命令 `empty`、`run-m0`、`replay-check`、`m1-demo`、`m2-diff`、`check-path`，输出 JSON。
@@ -82,6 +87,13 @@ cargo run --offline --bin xingshu -- replay-check --scenario all
   - `e20_detects_injected_duplicate_deduction_at_first_diff`
   - `e20_detects_missing_event_at_first_diff`
   - `e20_detects_missing_trailing_event_and_field_tampering`
+- 集成测试（`xingshu-pack-farm/tests/m3_farm.rs`）：5 passed, 0 failed（0.24s）：
+  - `r28_farm_timeline_cases_match_reference`
+  - `r29_e25_simultaneous_ties_and_stale_timer_invalidation`（含 5,748 组有序同刻冲突对照）
+  - `r30_e15_secret_sabotage_hidden_until_reveal_tick`
+  - `r31_repair_window_final_refusal_and_conflict`
+  - `e11_e12_e13_atomic_save_restore_and_corruption_rejection`
+- E18 分离验证：`cargo test -p xingshu-core -p xingshu-cli --offline` 独立编译运行通过。
 - CLI `m2-diff`：通过（`{"clean_match":true,"fault_detected":true,"first_diff_index":1}`）。
 - CLI `m1-demo`：通过（`{"protocol":"0.1","actions":7,"act_status":"Applied","before_reveal":1,"after_reveal":1,"digest":"da0f2bae84a40d85c866f6dacf954e14fb17632e109891e4c1bf94ff555bf0ad"}`）。
 - CLI `run-m0 --scenario all` 与 `replay-check --scenario all`：7/7 场景 `passed: true`，两次 D1 重放摘要完全一致（且与 M0 基线 `a26ced6` 逐位一致）：
@@ -114,7 +126,8 @@ cargo run --offline --bin xingshu -- replay-check --scenario all
 | 通过（M1 内存） | E29 | `m1_protocol.rs` 验证快照后插入不遗漏、乱序 `reveal_tick` 不跳过、错配游标返回 `resync_required`、撤权后旧流失效 |
 | 通过（M2） | E20 | `m2_contracts.rs` 与 `xingshu m2-diff` 验证正常轨迹一致，注入重复扣减/漏事件/字段篡改能定位首个差异 |
 | 未测 | E01–E04 | 尚未执行“构建中途暂停→迁移含中文和空格目录/跨盘→丢弃缓存重建→干净环境复验” |
-| 未测 | E11–E14 | 尚未接入正式 SQLite 持久化、存档迁移、损坏检测或多世界隔离运行测试 |
+| 通过（M3 农田包） | E11, E13 | `store.rs` 原子写入/恢复一致，损坏或不兼容存档明确报错且原件未改写；正式 SQLite 多表事务待后续接入 |
+| 未测 | E12, E14 | 旧档跨版本迁移路径与多世界持久化隔离待接入 SQLite 后验证 |
 | 未测 | E17 | 尚未接入现实时间与休眠追赶策略 |
 | 待下一次接手验证 | E19 | 本次已更新交接文档，待独立接手者验证 |
 | 未测 | E22, E27, E30–E32 | 对应 D2–D4 跨环境对照、规则升级、多实例接管、内容包加载及事件级联尚未实现 |
@@ -122,7 +135,7 @@ cargo run --offline --bin xingshu -- replay-check --scenario all
 ## 已知限制与工作区说明
 
 - **内存演练限制**（见 `world.rs` 内 `ponytail:` 注释）：当前 `World` 全量状态、查重表和事件均保存在内存中，**不承诺崩溃恢复**。升级路径为 M3 接入 SQLite 同一事务写入状态变更、回执与待投递记录。
-- **Git 状态**：按阶段本地提交备份（默认不执行 `git push`）。已完成 `a26ced6`（M0）与 `fa7ceb0`（M1）；M2 提交见 `git log -1`。工作区中仍有既有未跟踪的历史文档/资料，提交时切勿整目录盲目 `git add .`。
+- **Git 状态**：按阶段本地提交备份（默认不执行 `git push`）。已完成 `a26ced6`（M0）、`fa7ceb0`（M1）、`7e7d417`（M2）；M3 提交见 `git log -1`。工作区中仍有既有未跟踪的历史文档/资料，提交时切勿整目录盲目 `git add .`。
 - **尚未实测平台与策略**：Linux 平台、现实时间追赶策略、并发网络入口均未实现/未测。
 
 ## 后续建议（待明确指令后推进）
