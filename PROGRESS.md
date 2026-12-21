@@ -1,6 +1,6 @@
 # 星枢开发进度
 
-**当前已完成 M0 世界核心（已本地提交 `a26ced6`，未推送）与 M1 协议层草案 0.1（未提交，内存演练版）。** 尚未接入 M3 SQLite 正式持久化、网络传输或图形界面。
+**当前已完成 M0 世界核心（`a26ced6`）、M1 协议层草案 0.1（`fa7ceb0`）与 M2 契约与差分验证（全部本地提交，未推送）。** 尚未接入 M3 SQLite 正式持久化、网络传输或图形界面。
 
 ## 接手顺序
 
@@ -29,15 +29,17 @@
   - `command.rs`：`Command` 命令信封及 `request_key()`。
   - `world.rs`：`World` 单进程权威状态机（入队校验、控制代号、按 `(world, branch, actor, request_id)` 查重与 `Conflict` 拒绝、`step_to` 按序推进、延迟任务取消校验、`state_digest()`、`has_valid_control`、`record_delayed_fact` 开发态辅助）。
   - `protocol.rs`（M1，协议草案 `0.1`）：四类公开调用 `describe` / `observe` / `act` / `subscribe`、`PublicAction`（隔离 `Mint`/改钟/读档/全知查询/代码执行）、按 `(reveal_tick, event_seq)` 排序的不透明游标 `OpaqueCursor`（防止晚到高序号事件跳过早先延迟事实）、撤权即停旧游标。
+  - `contract.rs`（M2）：`TraceStep`、`TraceDiff`、`extract_trace`、`diff_traces`（定位重复扣减/漏事件/字段篡改的首个差异）与 `verify_world_invariants`（守恒、`event_seq` 连续性、时间单调性）。
   - `error.rs`：稳定错误码 `ErrorCode` 与 `CoreError`。
 - [crates/xingshu-cli](crates/xingshu-cli/Cargo.toml)：无界面运行入口 `xingshu`
   - `paths.rs`：相对路径边界校验 `resolve_under_root`（拒绝绝对路径、`..` 与越界符号链接）。
   - `scenarios.rs`：M0 固定验证场景（`empty`、`contention`、`swap-order`、`retry-dedup`、`conservation`、`rng-isolation`、`deferred-cancel`）。
-  - `main.rs`：子命令 `empty`、`run-m0`、`replay-check`、`m1-demo`、`check-path`，输出 JSON。
+  - `main.rs`：子命令 `empty`、`run-m0`、`replay-check`、`m1-demo`、`m2-diff`、`check-path`，输出 JSON。
 - [scripts/check.ps1](scripts/check.ps1)：基于 `$PSScriptRoot` 相对路径的统一验证入口（可从任意子目录调用）。
 - [fixtures/m0_baseline.json](fixtures/m0_baseline.json)：M0 场景声明式基线参数。
 - [crates/xingshu-core/tests/m0_acceptance.rs](crates/xingshu-core/tests/m0_acceptance.rs)：M0 核心集成验收测试（8 个）。
 - [crates/xingshu-core/tests/m1_protocol.rs](crates/xingshu-core/tests/m1_protocol.rs)：M1 协议集成验收测试（4 个，含 E15/E28/E29 与乱序 `reveal_tick` 游标回归）。
+- [crates/xingshu-core/tests/m2_contracts.rs](crates/xingshu-core/tests/m2_contracts.rs)：M2 契约与差分验证测试（4 个，含 E20 故障注入定位首个差异）。
 
 ## 实际命令与验证结果
 
@@ -75,6 +77,12 @@ cargo run --offline --bin xingshu -- replay-check --scenario all
   - `e15_hidden_and_other_actor_facts_do_not_leak_before_reveal`
   - `e15_e29_delayed_event_not_skipped_by_later_immediate_event`
   - `e29_act_dedup_cursor_resync_and_token_revocation`
+- 集成测试（`xingshu-core/tests/m2_contracts.rs`）：4 passed, 0 failed：
+  - `e20_identical_traces_and_invariants_pass`
+  - `e20_detects_injected_duplicate_deduction_at_first_diff`
+  - `e20_detects_missing_event_at_first_diff`
+  - `e20_detects_missing_trailing_event_and_field_tampering`
+- CLI `m2-diff`：通过（`{"clean_match":true,"fault_detected":true,"first_diff_index":1}`）。
 - CLI `m1-demo`：通过（`{"protocol":"0.1","actions":7,"act_status":"Applied","before_reveal":1,"after_reveal":1,"digest":"da0f2bae84a40d85c866f6dacf954e14fb17632e109891e4c1bf94ff555bf0ad"}`）。
 - CLI `run-m0 --scenario all` 与 `replay-check --scenario all`：7/7 场景 `passed: true`，两次 D1 重放摘要完全一致（且与 M0 基线 `a26ced6` 逐位一致）：
   - `empty`: `a36be9f17af1e5d5899b70aa890033a97045c689fa1aec527d90857f76033541`
@@ -104,16 +112,17 @@ cargo run --offline --bin xingshu -- replay-check --scenario all
 | 通过（M1 内存） | E15 | `m1_protocol.rs` 验证未到 `reveal_tick` 及他人事实不可见、不推进游标；M3 农田秘密破坏待复验 |
 | 通过（M1） | E28 | `PublicAction` 与 `describe` 不暴露 `mint`/改钟/读档/全知查询/代码执行 |
 | 通过（M1 内存） | E29 | `m1_protocol.rs` 验证快照后插入不遗漏、乱序 `reveal_tick` 不跳过、错配游标返回 `resync_required`、撤权后旧流失效 |
+| 通过（M2） | E20 | `m2_contracts.rs` 与 `xingshu m2-diff` 验证正常轨迹一致，注入重复扣减/漏事件/字段篡改能定位首个差异 |
 | 未测 | E01–E04 | 尚未执行“构建中途暂停→迁移含中文和空格目录/跨盘→丢弃缓存重建→干净环境复验” |
 | 未测 | E11–E14 | 尚未接入正式 SQLite 持久化、存档迁移、损坏检测或多世界隔离运行测试 |
 | 未测 | E17 | 尚未接入现实时间与休眠追赶策略 |
 | 待下一次接手验证 | E19 | 本次已更新交接文档，待独立接手者验证 |
-| 未测 | E20, E22, E27, E30–E32 | 对应模拟优化、D2–D4 跨环境对照、规则升级、多实例接管、内容包加载及事件级联尚未实现 |
+| 未测 | E22, E27, E30–E32 | 对应 D2–D4 跨环境对照、规则升级、多实例接管、内容包加载及事件级联尚未实现 |
 
 ## 已知限制与工作区说明
 
 - **内存演练限制**（见 `world.rs` 内 `ponytail:` 注释）：当前 `World` 全量状态、查重表和事件均保存在内存中，**不承诺崩溃恢复**。升级路径为 M3 接入 SQLite 同一事务写入状态变更、回执与待投递记录。
-- **Git 状态**：M0 基线已本地提交为 `a26ced6`（未推送到远端）；本轮 M1 改动尚未提交。工作区中仍有既有未跟踪的历史文档/资料，提交时切勿整目录盲目 `git add .`。
+- **Git 状态**：按阶段本地提交备份（默认不执行 `git push`）。已完成 `a26ced6`（M0）与 `fa7ceb0`（M1）；M2 提交见 `git log -1`。工作区中仍有既有未跟踪的历史文档/资料，提交时切勿整目录盲目 `git add .`。
 - **尚未实测平台与策略**：Linux 平台、现实时间追赶策略、并发网络入口均未实现/未测。
 
 ## 后续建议（待明确指令后推进）

@@ -45,6 +45,7 @@ fn usage() {
     );
     eprintln!("  xingshu replay-check [--scenario <name>]");
     eprintln!("  xingshu m1-demo");
+    eprintln!("  xingshu m2-diff");
     eprintln!("  xingshu check-path --root <dir> --rel <path>");
 }
 
@@ -180,6 +181,30 @@ fn main() -> ExitCode {
                 w.state_digest()
             );
             ExitCode::SUCCESS
+        }
+        "m2-diff" => {
+            use xingshu_core::{diff_traces, extract_trace, verify_world_invariants};
+            let (_, w_fwd) = scenarios::run_contention(false);
+            let (_, w_rev) = scenarios::run_contention(true);
+            verify_world_invariants(&w_fwd).expect("invariants fwd");
+            verify_world_invariants(&w_rev).expect("invariants rev");
+            let base = extract_trace(&w_fwd);
+            let rev = extract_trace(&w_rev);
+            let clean_ok = diff_traces(&base, &rev).is_none();
+            let mut dup = base.clone();
+            dup.insert(1, base[0].clone());
+            let dup_diff = diff_traces(&base, &dup);
+            println!(
+                "{{\"clean_match\":{},\"fault_detected\":{},\"first_diff_index\":{}}}",
+                clean_ok,
+                dup_diff.is_some(),
+                dup_diff.as_ref().map_or(0, |d| d.index)
+            );
+            if clean_ok && dup_diff.is_some() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
         }
         "check-path" => {
             let Some(root) = get_arg(&args, "--root") else {

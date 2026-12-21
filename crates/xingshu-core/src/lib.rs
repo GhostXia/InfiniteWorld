@@ -6,6 +6,7 @@
 
 pub mod clock;
 pub mod command;
+pub mod contract;
 pub mod digest;
 pub mod error;
 pub mod event;
@@ -17,6 +18,7 @@ pub mod world;
 
 pub use clock::{RevealTick, WallTimeMs, WorldTick};
 pub use command::Command;
+pub use contract::{TraceDiff, TraceStep, diff_traces, extract_trace, verify_world_invariants};
 pub use digest::CanonicalHasher;
 pub use error::{CoreError, ErrorCode};
 pub use event::{ActionPayload, BusinessEvent, EventOrderKey, Receipt, ReceiptStatus};
