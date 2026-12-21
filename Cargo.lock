@@ -279,6 +279,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "xingshu-api"
+version = "0.1.0"
+dependencies = [
+ "xingshu-core",
+]
+
+[[package]]
 name = "xingshu-cli"
 version = "0.1.0"
 dependencies = [
