@@ -1,6 +1,6 @@
 # 星枢开发进度
 
-**当前已完成 M0 世界核心（`a26ced6`）、M1 协议层草案 0.1（`fa7ceb0`）、M2 契约与差分验证（`7e7d417`）与 M3 独立农田规则包及版本化原子持久化（全部本地提交，未推送）。** 尚未接入 M4 自主角色、SQLite 多表事务后端、网络传输或图形界面。
+**当前已完成 M0 世界核心（`a26ced6`）、M1 协议层草案 0.1（`fa7ceb0`）、M2 契约与差分验证（`7e7d417`）、M3 独立农田规则包（`2a7f41e`）与 M4 自主角色（全部本地提交，未推送）。** 尚未接入 M5 区域与工厂、SQLite 多表事务后端、网络传输或图形界面。
 
 ## 接手顺序
 
@@ -36,7 +36,10 @@
   - `repair.rs`：修复动作与幂等回执（窗口 `[180, 255)`、`Denied` 不留回执、`Reject` 终局不因补货改变、异参 `Conflict`）。
   - `store.rs`：版本化原子文件快照持久化（临时文件 + `sync_all` + 替换 + SHA-256 校验和，损坏/不兼容拒载且不改原件）；`ponytail:` 注明跨模块事务需升级 SQLite。
   - [tests/m3_farm.rs](crates/xingshu-pack-farm/tests/m3_farm.rs)：M3 验收测试（5 个，含 5,748 组同刻冲突有序对与原子持久化/损坏拒载）。
-- [crates/xingshu-cli](crates/xingshu-cli/Cargo.toml)：无界面运行入口 `xingshu`（不依赖 `xingshu-pack-farm`）
+- [crates/xingshu-agent](crates/xingshu-agent/Cargo.toml)：独立自主角色运行时（M4，**仅通过 M1 公开协议交互**，无上帝视角）
+  - `lib.rs`：`AgentGoal`、`AgentMemory`（角色私有）、`DecisionPolicy` 可替换决策接口、`UtilityPolicy`（零外部模型依赖，验证 E06）、`AutonomousAgent`（严格通过 `observe`/`subscribe`/`act` 运行并按周期复审）。
+  - [tests/m4_agents.rs](crates/xingshu-agent/tests/m4_agents.rs)：M4 验收测试（2 个：1 玩家 + 10 NPC 离线持续运行、12 人全自主港口变目标与拒单及确定性重放）。
+- [crates/xingshu-cli](crates/xingshu-cli/Cargo.toml)：无界面运行入口 `xingshu`（不依赖 `xingshu-pack-farm` 或 `xingshu-agent`）
   - `paths.rs`：相对路径边界校验 `resolve_under_root`（拒绝绝对路径、`..` 与越界符号链接）。
   - `scenarios.rs`：M0 固定验证场景（`empty`、`contention`、`swap-order`、`retry-dedup`、`conservation`、`rng-isolation`、`deferred-cancel`）。
   - `main.rs`：子命令 `empty`、`run-m0`、`replay-check`、`m1-demo`、`m2-diff`、`check-path`，输出 JSON。
@@ -93,6 +96,9 @@ cargo run --offline --bin xingshu -- replay-check --scenario all
   - `r30_e15_secret_sabotage_hidden_until_reveal_tick`
   - `r31_repair_window_final_refusal_and_conflict`
   - `e11_e12_e13_atomic_save_restore_and_corruption_rejection`
+- 集成测试（`xingshu-agent/tests/m4_agents.rs`）：2 passed, 0 failed：
+  - `e06_r04_one_player_and_ten_npcs_run_without_player_online`
+  - `r02_r03_e08_twelve_autonomous_port_actors_deterministic`
 - E18 分离验证：`cargo test -p xingshu-core -p xingshu-cli --offline` 独立编译运行通过。
 - CLI `m2-diff`：通过（`{"clean_match":true,"fault_detected":true,"first_diff_index":1}`）。
 - CLI `m1-demo`：通过（`{"protocol":"0.1","actions":7,"act_status":"Applied","before_reveal":1,"after_reveal":1,"digest":"da0f2bae84a40d85c866f6dacf954e14fb17632e109891e4c1bf94ff555bf0ad"}`）。
@@ -109,7 +115,7 @@ cargo run --offline --bin xingshu -- replay-check --scenario all
 | 状态 | 编号 | 证据或未测原因 |
 |---|---|---|
 | 通过 | E05 | `cargo test --workspace --offline` 与 `cargo run --offline` 通过（零外部依赖） |
-| 通过（M0） | E06 | 无密钥/无模型服务时核心推进并通过测试；M4 自主居民待复验 |
+| 通过（M0 & M4） | E06 | 无密钥/无模型服务时核心推进；M4 验证 1 玩家 + 10 NPC 与 12 人全自主港口居民均有持续决策机会 |
 | 通过 | E07 | `xingshu empty` / `e07_e18_empty_world_advances_without_content` 无图形设备运行通过 |
 | 通过 | E08 | D1 重复运行与 `replay-check --scenario all` 摘要一致 |
 | 通过 | E09 | `e08_e09_swap_enqueue_order_and_d1_replay_match` 与 `swap-order` 通过 |
@@ -135,7 +141,7 @@ cargo run --offline --bin xingshu -- replay-check --scenario all
 ## 已知限制与工作区说明
 
 - **内存演练限制**（见 `world.rs` 内 `ponytail:` 注释）：当前 `World` 全量状态、查重表和事件均保存在内存中，**不承诺崩溃恢复**。升级路径为 M3 接入 SQLite 同一事务写入状态变更、回执与待投递记录。
-- **Git 状态**：按阶段本地提交备份（默认不执行 `git push`）。已完成 `a26ced6`（M0）、`fa7ceb0`（M1）、`7e7d417`（M2）；M3 提交见 `git log -1`。工作区中仍有既有未跟踪的历史文档/资料，提交时切勿整目录盲目 `git add .`。
+- **Git 状态**：按阶段本地提交备份（默认不执行 `git push`）。已完成 `a26ced6`（M0）、`fa7ceb0`（M1）、`7e7d417`（M2）、`2a7f41e`（M3）；M4 提交见 `git log -1`。工作区中仍有既有未跟踪的历史文档/资料，提交时切勿整目录盲目 `git add .`。
 - **尚未实测平台与策略**：Linux 平台、现实时间追赶策略、并发网络入口均未实现/未测。
 
 ## 后续建议（待明确指令后推进）
