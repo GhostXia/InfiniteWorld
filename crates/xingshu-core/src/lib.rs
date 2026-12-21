@@ -12,10 +12,12 @@ pub mod digest;
 pub mod error;
 pub mod event;
 pub mod id;
+pub mod pack;
 pub mod protocol;
 pub mod resource;
 pub mod rng;
 pub mod rules;
+pub mod space;
 pub mod world;
 
 pub use cascade::CascadeGuard;
@@ -28,6 +30,7 @@ pub use event::{ActionPayload, BusinessEvent, EventOrderKey, Receipt, ReceiptSta
 pub use id::{
     ActorId, BranchId, ControlToken, EntityId, EventSeq, RequestId, RequestKey, ResourceId, WorldId,
 };
+pub use pack::{PackManifest, validate_and_order_packs};
 pub use protocol::{
     AuthContext, MAX_SUBSCRIBE_BATCH, ObservationSnapshot, OpaqueCursor, PROTOCOL_VERSION,
     ProtocolDescriptor, ProtocolError, ProtocolErrorCode, PublicAction, SubscribeBatch, act,
@@ -38,4 +41,5 @@ pub use resource::{
 };
 pub use rng::DeterministicRng;
 pub use rules::{InFlightObligation, RuleSchedule, RuleVersionEntry};
+pub use space::{Coord3, Edge, NodeId, TopologyGraph};
 pub use world::{EntityRecord, World, WorldConfig};
