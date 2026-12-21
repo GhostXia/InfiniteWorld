@@ -289,6 +289,7 @@ dependencies = [
 name = "xingshu-cli"
 version = "0.1.0"
 dependencies = [
+ "xingshu-api",
  "xingshu-core",
 ]
 

@@ -47,6 +47,7 @@ fn usage() {
     eprintln!("  xingshu m1-demo");
     eprintln!("  xingshu m2-diff");
     eprintln!("  xingshu bench");
+    eprintln!("  xingshu ui-snapshot");
     eprintln!("  xingshu check-path --root <dir> --rel <path>");
 }
 
@@ -246,6 +247,70 @@ fn main() -> ExitCode {
                 );
             }
             println!("]");
+            ExitCode::SUCCESS
+        }
+        "ui-snapshot" => {
+            use xingshu_api::{ApiExposurePolicy, ApiGateway};
+            use xingshu_core::{
+                ActionPayload, ActorId, AuthContext, BranchId, Command, ControlToken, EntityId,
+                PublicAction, RequestId, ResourceId, RevealTick, World, WorldConfig, WorldId,
+                WorldTick,
+            };
+            let gold = ResourceId("gold".to_string());
+            let water = ResourceId("water".to_string());
+            let mut w = World::new_empty(WorldConfig::empty_default("ui-demo", 2026));
+            w.grant_control(ActorId(1), ControlToken(1));
+            for (req, res, amt) in [("m1", &gold, 100), ("m2", &water, 40)] {
+                let _ = w.submit_immediate(Command {
+                    world_id: WorldId("ui-demo".to_string()),
+                    branch_id: BranchId("main".to_string()),
+                    actor_id: ActorId(1),
+                    control_token: ControlToken(1),
+                    request_id: RequestId(req.to_string()),
+                    due_tick: WorldTick(0),
+                    priority: 0,
+                    payload: ActionPayload::Mint {
+                        to: ActorId(1),
+                        resource: res.clone(),
+                        amount: amt,
+                    },
+                });
+            }
+            let auth = AuthContext {
+                world_id: WorldId("ui-demo".to_string()),
+                branch_id: BranchId("main".to_string()),
+                actor_id: ActorId(1),
+                control_token: ControlToken(1),
+            };
+            let gw = ApiGateway::new(ApiExposurePolicy::player_default());
+            let _ = gw.act(
+                &mut w,
+                &auth,
+                RequestId("spawn-1".to_string()),
+                WorldTick(2),
+                0,
+                PublicAction::SpawnEntity {
+                    entity_id: EntityId(1),
+                    tag: "farm_plot_north".to_string(),
+                },
+            );
+            let _ = gw.act(
+                &mut w,
+                &auth,
+                RequestId("spawn-2".to_string()),
+                WorldTick(4),
+                0,
+                PublicAction::SpawnEntity {
+                    entity_id: EntityId(2),
+                    tag: "water_gate".to_string(),
+                },
+            );
+            w.record_delayed_fact(ActorId(1), RevealTick(10), "wilt", "canal alert");
+            w.step_to(WorldTick(10)).expect("step_to");
+            let view = gw
+                .observe_ui(&w, &auth, &[gold, water])
+                .expect("observe_ui");
+            println!("{}", view.to_json());
             ExitCode::SUCCESS
         }
         "check-path" => {

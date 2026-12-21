@@ -35,7 +35,9 @@
 | [crates/xingshu-store-sqlite](crates/xingshu-store-sqlite/Cargo.toml) | 持久化 | 独立 SQLite 适配器（`rusqlite` bundled）：WAL + FULL、`BEGIN IMMEDIATE` 单事务原子提交事件/回执/outbox、`PRAGMA integrity_check` 与版本拒载、多世界/分支隔离、迁移前备份校验、`verify_recovery` D2 恢复校验、`writer_lease` 写者租约防双写（E30） | 5 个集成测试（E11–E14、E22 D2、E30） |
 | [crates/xingshu-api](crates/xingshu-api/Cargo.toml) | 可配置接口网关 | 服主/管理员可自定义 `ApiExposurePolicy`（动作/资源/字段白名单）、`AccessControl`（`Owner` 强制全可见，可按需下放 `Admin`/`Player` 只读/修改/再授权与 `VisibilityScope`），并输出 2D/3D 通用 JSON 视图 `UiSnapshotView`，特权操作永久不可开启（E28） | 3 个集成测试 |
 
-**文档与脚本**：
+**文档、UI 预览与脚本**：
+- [ui/index.html](ui/index.html)：零依赖 2D 交互式 UI 预览原型（切换 `Owner`/`Admin`/`Player`、服主策略开关、模拟调用开放/拦截动作、载入真实 `xingshu ui-snapshot` 导出 JSON）。
+- [ui/sample_snapshot.json](ui/sample_snapshot.json)：由 `xingshu ui-snapshot` 真实导出的协议 `0.1` 快照样例。
 - [docs/protocol-0.1-guide.md](docs/protocol-0.1-guide.md)：M8 公开协议 0.1 开发者指南与最小接入示例。
 - [docs/benchmark-001.json](docs/benchmark-001.json)：M7 `Benchmark-001` Release 实测记录。
 - [fixtures/m0_baseline.json](fixtures/m0_baseline.json)：M0 声明式基线参数。

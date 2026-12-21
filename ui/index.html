@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>星枢 · 开放接口与可见性 UI 预览</title>
+  <style>
+    :root {
+      --bg: #0f141c;
+      --panel: #171e29;
+      --border: #2a3444;
+      --text: #e6edf5;
+      --muted: #8b9bb4;
+      --accent: #4fa3ff;
+      --ok: #38c172;
+      --warn: #f59f00;
+      --deny: #f05252;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 16px; letter-spacing: 0.5px; }
+    .badge {
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 300px 1fr 380px;
+      gap: 12px;
+      padding: 12px;
+      min-height: calc(100vh - 58px);
+    }
+    @media (max-width: 1100px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+    .role-row { display: flex; gap: 6px; }
+    button {
+      background: #1f2937;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button.active {
+      background: rgba(79, 163, 255, 0.18);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    label.toggle {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      padding: 4px 0;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+    }
+    .pill-ok { color: var(--ok); }
+    .pill-deny { color: var(--deny); }
+    .pill-warn { color: var(--warn); }
+    canvas {
+      width: 100%;
+      height: 290px;
+      background: #0b0f16;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      text-align: left;
+      padding: 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    th { color: var(--muted); font-weight: 500; }
+    pre {
+      margin: 0;
+      padding: 10px;
+      background: #0b0f16;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 11.5px;
+      overflow: auto;
+      max-height: 460px;
+      color: #b7d5f6;
+    }
+    .actions-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>星枢 · 开放接口与可见性 UI 预览（协议 0.1）</h1>
+    <div class="row">
+      <span class="badge">2D / 3D 通用 JSON 视图</span>
+      <span class="badge" id="tickBadge">WorldTick: 10</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left: Role & Server Owner Policy -->
+    <section class="card">
+      <h2>1. 切换身分组（RBAC）</h2>
+      <div class="role-row">
+        <button id="roleOwner" class="active" onclick="setRole('Owner')">服主 Owner</button>
+        <button id="roleAdmin" onclick="setRole('Admin')">管理 Admin</button>
+        <button id="rolePlayer" onclick="setRole('Player')">玩家 Player</button>
+      </div>
+      <div class="hint" id="roleHint"></div>
+
+      <h2>2. 服主可见性 / 暴露策略</h2>
+      <label class="toggle"><span>allow_describe（目录）</span><input type="checkbox" id="optDescribe" checked onchange="render()"></label>
+      <label class="toggle"><span>see_balances（余额）</span><input type="checkbox" id="optBalances" checked onchange="render()"></label>
+      <label class="toggle"><span>see_entities（实体）</span><input type="checkbox" id="optEntities" checked onchange="render()"></label>
+      <label class="toggle"><span>see_events（事件流）</span><input type="checkbox" id="optEvents" checked onchange="render()"></label>
+      <label class="toggle"><span>allow_subscribe（增量）</span><input type="checkbox" id="optSubscribe" checked onchange="render()"></label>
+      <label class="toggle"><span>隐藏敏感资源 secret_ore</span><input type="checkbox" id="optHideSecret" onchange="render()"></label>
+      <label class="toggle"><span>仅只读（关闭 act 修改）</span><input type="checkbox" id="optReadonly" onchange="render()"></label>
+
+      <h2>3. 模拟调用开放接口</h2>
+      <div class="actions-grid">
+        <button onclick="callAct('transfer')">act: transfer</button>
+        <button onclick="callAct('reserve')">act: reserve</button>
+        <button onclick="callAct('spawn_entity')">act: spawn_entity</button>
+        <button onclick="callAct('mint')">尝试特权 mint</button>
+      </div>
+      <div class="hint" id="actFeedback">点击上方按钮查看策略拦截与权限结果。</div>
+
+      <h2>4. 载入真实 CLI 导出 JSON</h2>
+      <input type="file" id="jsonLoader" accept=".json" style="font-size:12px;color:var(--muted);" onchange="loadSnapshotFile(event)" />
+      <div class="hint">可运行 <code>cargo run --offline --bin xingshu -- ui-snapshot</code> 导出真实快照。</div>
+    </section>
+
+    <!-- Center: 2D View & Tables -->
+    <section class="card">
+      <h2>2D 拓扑画布（来自 xingshu-core/space.rs 的整数 Coord3）</h2>
+      <canvas id="worldCanvas" width="600" height="290"></canvas>
+
+      <h2>开放读取：余额（balances）</h2>
+      <table id="balTable">
+        <thead><tr><th>资源</th><th>owned</th><th>reserved</th><th>available</th></tr></thead>
+        <tbody></tbody>
+      </table>
+
+      <h2>开放读取：实体（entities）</h2>
+      <table id="entTable">
+        <thead><tr><th>ID</th><th>Owner</th><th>Tag</th><th>Created</th></tr></thead>
+        <tbody></tbody>
+      </table>
+
+      <h2>开放读取：事件（events，受 reveal_tick 过滤）</h2>
+      <table id="evTable">
+        <thead><tr><th>Seq</th><th>Tick</th><th>Reveal</th><th>Kind</th><th>Detail</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- Right: Raw JSON & Capability Matrix -->
+    <section class="card">
+      <h2>接口能力状态</h2>
+      <table id="capTable">
+        <thead><tr><th>接口</th><th>状态</th></tr></thead>
+        <tbody></tbody>
+      </table>
+
+      <h2>实时 JSON 输出（UiSnapshotView::to_json）</h2>
+      <pre id="jsonOut"></pre>
+    </section>
+  </main>
+
+  <script>
+    // Built-in sample mirroring `xingshu-api::UiSnapshotView::to_json()`.
+    let baseData = {
+      protocol: "0.1",
+      world_tick: 10,
+      actor_id: 1,
+      cursor_reveal: 10,
+      cursor_seq: 3,
+      balances: [
+        { resource: "gold", owned: 100, reserved: 20, available: 80 },
+        { resource: "water", owned: 40, reserved: 0, available: 40 },
+        { resource: "secret_ore", owned: 15, reserved: 5, available: 10 }
+      ],
+      entities: [
+        { id: 1, owner: 1, tag: "farm_plot_north", created_tick: 0, x: 90, y: 145 },
+        { id: 2, owner: 1, tag: "water_gate", created_tick: 2, x: 250, y: 95 },
+        { id: 3, owner: 2, tag: "relay_tower", created_tick: 5, x: 430, y: 155 }
+      ],
+      edges: [
+        { from: 1, to: 2, open: true },
+        { from: 2, to: 3, open: true }
+      ],
+      events: [
+        { seq: 1, tick: 0, reveal_tick: 0, kind: "mint", detail: "to=actor:1 res=gold amt=100" },
+        { seq: 2, tick: 2, reveal_tick: 2, kind: "spawn_entity", detail: "entity=2 tag=water_gate" },
+        { seq: 3, tick: 6, reveal_tick: 10, kind: "wilt", detail: "canal inspection alert" }
+      ]
+    };
+
+    let currentRole = "Owner";
+
+    function setRole(role) {
+      currentRole = role;
+      ["Owner", "Admin", "Player"].forEach(r => {
+        document.getElementById("role" + r).classList.toggle("active", r === role);
+      });
+      render();
+    }
+
+    function effectivePolicy() {
+      const isOwner = currentRole === "Owner";
+      return {
+        allow_describe: isOwner || document.getElementById("optDescribe").checked,
+        see_balances: isOwner || document.getElementById("optBalances").checked,
+        see_entities: isOwner || document.getElementById("optEntities").checked,
+        see_events: isOwner || document.getElementById("optEvents").checked,
+        allow_subscribe: isOwner || document.getElementById("optSubscribe").checked,
+        hide_secret: !isOwner && document.getElementById("optHideSecret").checked,
+        readonly: !isOwner && document.getElementById("optReadonly").checked
+      };
+    }
+
+    function filteredView() {
+      const p = effectivePolicy();
+      const balances = p.see_balances
+        ? baseData.balances.filter(b => !(p.hide_secret && b.resource === "secret_ore"))
+        : [];
+      const entities = p.see_entities
+        ? baseData.entities.filter(e => currentRole !== "Player" || e.owner === baseData.actor_id)
+        : [];
+      const events = p.see_events ? baseData.events : [];
+      return {
+        policy: p,
+        view: {
+          protocol: baseData.protocol,
+          world_tick: baseData.world_tick,
+          actor_id: currentRole === "Player" ? 1 : (currentRole === "Admin" ? 2 : 0),
+          cursor_reveal: baseData.cursor_reveal,
+          cursor_seq: baseData.cursor_seq,
+          balances,
+          entities,
+          events
+        }
+      };
+    }
+
+    function drawCanvas(entities) {
+      const c = document.getElementById("worldCanvas");
+      const ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, c.width, c.height);
+
+      // Subtle grid
+      ctx.strokeStyle = "rgba(255,255,255,0.04)";
+      for (let x = 0; x < c.width; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, c.height); ctx.stroke();
+      }
+      for (let y = 0; y < c.height; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(c.width, y); ctx.stroke();
+      }
+
+      if (entities.length === 0) {
+        ctx.fillStyle = "#8b9bb4";
+        ctx.font = "13px sans-serif";
+        ctx.fillText("当前策略未开放实体可见性（see_entities = false）", 150, 150);
+        return;
+      }
+
+      const byId = new Map(entities.map(e => [e.id, e]));
+      (baseData.edges || []).forEach(ed => {
+        const a = byId.get(ed.from), b = byId.get(ed.to);
+        if (!a || !b) return;
+        ctx.strokeStyle = ed.open ? "#4fa3ff" : "#f05252";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      });
+
+      entities.forEach((e, idx) => {
+        const x = typeof e.x === "number" ? e.x : 110 + idx * 140;
+        const y = typeof e.y === "number" ? e.y : 145;
+        ctx.fillStyle = e.owner === 1 ? "#38c172" : "#f59f00";
+        ctx.beginPath();
+        ctx.arc(x, y, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#0b0f16";
+        ctx.font = "bold 12px sans-serif";
+        ctx.fillText(String(e.id), x - 4, y + 4);
+        ctx.fillStyle = "#e6edf5";
+        ctx.font = "12px sans-serif";
+        ctx.fillText(e.tag, x - 36, y + 34);
+      });
+    }
+
+    function callAct(action) {
+      const box = document.getElementById("actFeedback");
+      if (action === "mint") {
+        box.innerHTML = `<span class="pill-deny">拒绝 [E28]：mint 永久不在 PublicAction 与策略枚举中，任何前端均不可调用。</span>`;
+        return;
+      }
+      const p = effectivePolicy();
+      if (p.readonly) {
+        box.innerHTML = `<span class="pill-deny">拒绝 [forbidden_by_policy]：当前角色为只读模式，未获下放修改权限。</span>`;
+        return;
+      }
+      box.innerHTML = `<span class="pill-ok">允许 [${currentRole}]：可通过 xingshu-api::act("${action}") 提交权威校验。</span>`;
+    }
+
+    function loadSnapshotFile(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          baseData = { ...baseData, ...parsed };
+          document.getElementById("actFeedback").innerHTML =
+            `<span class="pill-ok">已载入真实 CLI 导出快照（world_tick=${baseData.world_tick}）</span>`;
+          render();
+        } catch (err) {
+          document.getElementById("actFeedback").innerHTML =
+            `<span class="pill-deny">JSON 解析失败：${err}</span>`;
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function render() {
+      const { policy, view } = filteredView();
+      document.getElementById("tickBadge").textContent = `WorldTick: ${view.world_tick}`;
+      document.getElementById("roleHint").textContent =
+        currentRole === "Owner"
+          ? "服主强制可见全部内容（上方关闭开关对服主无效）。"
+          : currentRole === "Admin"
+          ? "管理员按服主授权范围可见，并可按需获得修改/再授权能力。"
+          : "普通玩家仅见本人授权且已到 reveal_tick 的公开内容。";
+
+      document.querySelector("#balTable tbody").innerHTML = view.balances
+        .map(b => `<tr><td>${b.resource}</td><td>${b.owned}</td><td>${b.reserved}</td><td>${b.available}</td></tr>`)
+        .join("") || `<tr><td colspan="4" class="pill-warn">未开放或无可见余额</td></tr>`;
+
+      document.querySelector("#entTable tbody").innerHTML = view.entities
+        .map(e => `<tr><td>${e.id}</td><td>actor:${e.owner}</td><td>${e.tag}</td><td>${e.created_tick}</td></tr>`)
+        .join("") || `<tr><td colspan="4" class="pill-warn">未开放或无可见实体</td></tr>`;
+
+      document.querySelector("#evTable tbody").innerHTML = view.events
+        .map(ev => `<tr><td>${ev.seq}</td><td>${ev.tick}</td><td>${ev.reveal_tick}</td><td>${ev.kind}</td><td>${ev.detail}</td></tr>`)
+        .join("") || `<tr><td colspan="5" class="pill-warn">未开放事件流</td></tr>`;
+
+      const caps = [
+        ["describe", policy.allow_describe],
+        ["observe: balances", policy.see_balances],
+        ["observe: entities", policy.see_entities],
+        ["observe: events", policy.see_events],
+        ["subscribe (delta)", policy.allow_subscribe && policy.see_events],
+        ["act (modify)", !policy.readonly],
+        ["mint / set_clock / load_save", false]
+      ];
+      document.querySelector("#capTable tbody").innerHTML = caps
+        .map(([k, ok]) => `<tr><td>${k}</td><td class="${ok ? "pill-ok" : "pill-deny"}">${ok ? "OPEN" : "BLOCKED"}</td></tr>`)
+        .join("");
+
+      drawCanvas(view.entities);
+      document.getElementById("jsonOut").textContent = JSON.stringify(view, null, 2);
+    }
+
+    render();
+  </script>
+</body>
+</html>
