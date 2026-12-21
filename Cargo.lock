@@ -298,6 +298,14 @@ name = "xingshu-core"
 version = "0.1.0"
 
 [[package]]
+name = "xingshu-mcp"
+version = "0.1.0"
+dependencies = [
+ "xingshu-api",
+ "xingshu-core",
+]
+
+[[package]]
 name = "xingshu-pack-contract"
 version = "0.1.0"
 dependencies = [
