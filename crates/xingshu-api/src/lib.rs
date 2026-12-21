@@ -5,8 +5,13 @@
 //! permanently unreachable from the public boundary (E15, E24, E28, E29, R93, R94).
 
 pub mod access;
+pub mod defense;
 
 pub use access::{AccessControl, ActorPermission, UserRole, VisibilityScope};
+pub use defense::{
+    DefenseError, DefenseGuard, KeyRecord, SignedEnvelope, envelope_digest, sign_envelope_digest,
+    solve_pow, verify_pow,
+};
 
 use std::collections::BTreeSet;
 use std::fmt;
