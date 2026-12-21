@@ -318,6 +318,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "xingshu-pack-flow"
+version = "0.1.0"
+dependencies = [
+ "xingshu-core",
+]
+
+[[package]]
 name = "xingshu-pack-intel"
 version = "0.1.0"
 dependencies = [

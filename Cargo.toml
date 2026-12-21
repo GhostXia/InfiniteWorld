@@ -11,6 +11,7 @@ members = [
     "crates/xingshu-pack-recipe",
     "crates/xingshu-pack-contract",
     "crates/xingshu-pack-intel",
+    "crates/xingshu-pack-flow",
 ]
 
 [workspace.package]

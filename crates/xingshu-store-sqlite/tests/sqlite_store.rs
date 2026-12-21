@@ -236,3 +236,21 @@ fn e22_d2_restart_replay_matches_sqlite_digest_and_trace() {
 
     let _ = fs::remove_file(&db);
 }
+
+#[test]
+fn e30_writer_lease_fences_out_stale_instance() {
+    let db = temp_db("e30_lease.db");
+    let wid = WorldId("lease-world".into());
+    let mut store = SqliteWorldStore::open(&db).unwrap();
+
+    let tok1 = store.acquire_writer_lease(&wid, "instance-a").unwrap();
+    store.check_writer_lease(&wid, "instance-a", tok1).unwrap();
+
+    // New instance takes over -> old instance token is immediately rejected.
+    let tok2 = store.acquire_writer_lease(&wid, "instance-b").unwrap();
+    assert!(tok2 > tok1);
+    assert!(store.check_writer_lease(&wid, "instance-a", tok1).is_err());
+    store.check_writer_lease(&wid, "instance-b", tok2).unwrap();
+
+    let _ = fs::remove_file(&db);
+}

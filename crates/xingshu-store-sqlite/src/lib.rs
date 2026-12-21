@@ -105,6 +105,11 @@ impl SqliteWorldStore {
                     event_seq   INTEGER NOT NULL,
                     delivered   INTEGER NOT NULL DEFAULT 0,
                     PRIMARY KEY (world_id, branch_id, event_seq)
+                );
+                CREATE TABLE IF NOT EXISTS writer_lease (
+                    world_id       TEXT PRIMARY KEY,
+                    holder_id      TEXT NOT NULL,
+                    fencing_token  INTEGER NOT NULL
                 );",
             )
             .map_err(|e| db_err("init schema", e))?;
@@ -312,6 +317,61 @@ impl SqliteWorldStore {
         // Re-open backup and run integrity check to ensure it is recoverable.
         let _verified = Self::open(backup)?;
         Ok(())
+    }
+
+    /// Acquire or take over the exclusive writer lease for `world_id`, returning a
+    /// strictly increasing fencing token (E30, R27).
+    pub fn acquire_writer_lease(
+        &mut self,
+        world_id: &WorldId,
+        holder_id: &str,
+    ) -> Result<u64, CoreError> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|e| db_err("begin lease tx", e))?;
+        let cur: Option<i64> = tx
+            .query_row(
+                "SELECT fencing_token FROM writer_lease WHERE world_id = ?1;",
+                params![world_id.0],
+                |r| r.get(0),
+            )
+            .ok();
+        let next = cur.unwrap_or(0) + 1;
+        tx.execute(
+            "INSERT INTO writer_lease (world_id, holder_id, fencing_token)
+             VALUES (?1, ?2, ?3)
+             ON CONFLICT(world_id) DO UPDATE SET holder_id = excluded.holder_id, fencing_token = excluded.fencing_token;",
+            params![world_id.0, holder_id, next],
+        )
+        .map_err(|e| db_err("upsert lease", e))?;
+        tx.commit().map_err(|e| db_err("commit lease tx", e))?;
+        Ok(next as u64)
+    }
+
+    /// Verify that `(holder_id, token)` still holds the active writer lease.
+    /// Rejects stale/superseded instances so dual-writing cannot occur (E30, R27).
+    pub fn check_writer_lease(
+        &self,
+        world_id: &WorldId,
+        holder_id: &str,
+        token: u64,
+    ) -> Result<(), CoreError> {
+        let row: Option<(String, i64)> = self
+            .conn
+            .query_row(
+                "SELECT holder_id, fencing_token FROM writer_lease WHERE world_id = ?1;",
+                params![world_id.0],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .ok();
+        match row {
+            Some((h, t)) if h == holder_id && t as u64 == token => Ok(()),
+            _ => Err(CoreError::new(
+                ErrorCode::Unauthorized,
+                format!("stale or invalid writer lease for world '{}'", world_id.0),
+            )),
+        }
     }
 
     /// Read persisted `(world_tick, state_digest)` from `schema_meta`.
