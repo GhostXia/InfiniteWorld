@@ -1,0 +1,53 @@
+{
+  "fixture_version": "0.1.0",
+  "milestone": "M0",
+  "architecture_baseline": "v1.5",
+  "engineering_spec": "v1.1",
+  "description": "Fixed declarative baseline parameters for Xingshu M0 headless verification.",
+  "scenarios": [
+    {
+      "name": "empty",
+      "world_id": "m0-empty",
+      "seed": 1,
+      "ticks": 10,
+      "expected_events": 0
+    },
+    {
+      "name": "swap-order",
+      "world_id": "m0-contention",
+      "seed": 20261221,
+      "resource": "unit_token",
+      "pool_amount": 1,
+      "contenders": [1, 2],
+      "due_tick": 10,
+      "rule": "equal priority breaks tie by (actor_id, request_id); actor 1 wins regardless of enqueue order"
+    },
+    {
+      "name": "retry-dedup",
+      "world_id": "m0-dedup",
+      "seed": 42,
+      "resource": "water",
+      "mint_amount": 10,
+      "conflict_amount": 99
+    },
+    {
+      "name": "conservation",
+      "world_id": "m0-conservation",
+      "seed": 7,
+      "resource": "credit",
+      "mint": 100,
+      "reserve": 80,
+      "rejected_transfer": 30,
+      "accepted_transfer": 20
+    },
+    {
+      "name": "deferred-cancel",
+      "world_id": "m0-cancel",
+      "seed": 99,
+      "resource": "grain",
+      "deferred_tick": 100,
+      "cancel_tick": 50,
+      "expected_final_balance": 0
+    }
+  ]
+}

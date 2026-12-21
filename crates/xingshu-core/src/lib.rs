@@ -1,0 +1,29 @@
+//! Xingshu base world core (M0).
+//!
+//! Pure standard-library authoritative simulation kernel with zero game content,
+//! zero network/GUI dependencies, deterministic ordering, traceable resource
+//! accounting, idempotent command deduplication, and canonical state digests.
+
+pub mod clock;
+pub mod command;
+pub mod digest;
+pub mod error;
+pub mod event;
+pub mod id;
+pub mod resource;
+pub mod rng;
+pub mod world;
+
+pub use clock::{RevealTick, WallTimeMs, WorldTick};
+pub use command::Command;
+pub use digest::CanonicalHasher;
+pub use error::{CoreError, ErrorCode};
+pub use event::{ActionPayload, BusinessEvent, EventOrderKey, Receipt, ReceiptStatus};
+pub use id::{
+    ActorId, BranchId, ControlToken, EntityId, EventSeq, RequestId, RequestKey, ResourceId, WorldId,
+};
+pub use resource::{
+    AccountBalance, LedgerEntry, LedgerReason, MutationMeta, ResourceLedger, ResourceTotals,
+};
+pub use rng::DeterministicRng;
+pub use world::{EntityRecord, World, WorldConfig};

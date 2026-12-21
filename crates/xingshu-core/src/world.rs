@@ -1,0 +1,545 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::clock::{RevealTick, WorldTick};
+use crate::command::Command;
+use crate::digest::CanonicalHasher;
+use crate::error::{CoreError, ErrorCode};
+use crate::event::{ActionPayload, BusinessEvent, EventOrderKey, Receipt, ReceiptStatus};
+use crate::id::{ActorId, BranchId, ControlToken, EntityId, EventSeq, RequestKey, WorldId};
+use crate::resource::{LedgerReason, MutationMeta, ResourceLedger};
+use crate::rng::DeterministicRng;
+
+/// Version metadata recorded in world state and included in state digests.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorldConfig {
+    pub world_id: WorldId,
+    pub branch_id: BranchId,
+    pub core_version: String,
+    pub rule_version: String,
+    pub content_version: String,
+    pub seed: u64,
+}
+
+impl WorldConfig {
+    pub fn empty_default(world_id: impl Into<String>, seed: u64) -> Self {
+        Self {
+            world_id: WorldId(world_id.into()),
+            branch_id: BranchId("main".to_string()),
+            core_version: "0.1.0".to_string(),
+            rule_version: "m0-base-1".to_string(),
+            content_version: "none".to_string(),
+            seed,
+        }
+    }
+}
+
+/// Queued command waiting for its due tick.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct QueuedCommand {
+    task_id: u64,
+    command: Command,
+}
+
+/// Minimal entity record stored in the base core.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EntityRecord {
+    pub id: EntityId,
+    pub owner: ActorId,
+    pub tag: String,
+    pub created_tick: WorldTick,
+}
+
+/// Authoritative single-process in-memory world state (M0).
+///
+/// ponytail: M0 stores full dedup records, events, and ledger in memory with no
+/// durability guarantee across crashes. Upgrade path: M3 SQLite atomic transaction
+/// storing state delta + receipt + outbox together.
+pub struct World {
+    config: WorldConfig,
+    now: WorldTick,
+    next_event_seq: u64,
+    next_task_id: u64,
+    rng: DeterministicRng,
+    entities: BTreeMap<EntityId, EntityRecord>,
+    control_tokens: BTreeMap<ActorId, ControlToken>,
+    queue: BTreeMap<EventOrderKey, QueuedCommand>,
+    cancelled_tasks: BTreeSet<u64>,
+    receipts: BTreeMap<RequestKey, Receipt>,
+    ledger: ResourceLedger,
+    events: Vec<BusinessEvent>,
+}
+
+impl World {
+    pub fn new_empty(config: WorldConfig) -> Self {
+        let rng = DeterministicRng::new(config.seed);
+        Self {
+            config,
+            now: WorldTick(0),
+            next_event_seq: 1,
+            next_task_id: 1,
+            rng,
+            entities: BTreeMap::new(),
+            control_tokens: BTreeMap::new(),
+            queue: BTreeMap::new(),
+            cancelled_tasks: BTreeSet::new(),
+            receipts: BTreeMap::new(),
+            ledger: ResourceLedger::new(),
+            events: Vec::new(),
+        }
+    }
+
+    pub fn config(&self) -> &WorldConfig {
+        &self.config
+    }
+
+    pub fn now(&self) -> WorldTick {
+        self.now
+    }
+
+    pub fn events(&self) -> &[BusinessEvent] {
+        &self.events
+    }
+
+    pub fn ledger(&self) -> &ResourceLedger {
+        &self.ledger
+    }
+
+    pub fn entities(&self) -> &BTreeMap<EntityId, EntityRecord> {
+        &self.entities
+    }
+
+    pub fn rng_state(&self) -> u64 {
+        self.rng.state()
+    }
+
+    /// Read-only derived random sample that never mutates authoritative RNG state (E24).
+    pub fn preview_random(&self, domain_tag: u64, key: u64) -> u64 {
+        self.rng.peek_derived(domain_tag, key)
+    }
+
+    /// Register or rotate an actor's active control token.
+    /// Old tokens become invalid for new commands.
+    pub fn grant_control(&mut self, actor: ActorId, token: ControlToken) {
+        self.control_tokens.insert(actor, token);
+    }
+
+    /// Query a previously recorded receipt by key (caller must check read authorization at protocol layer).
+    pub fn receipt_for(&self, key: &RequestKey) -> Option<&Receipt> {
+        self.receipts.get(key)
+    }
+
+    /// Enqueue a command for execution at `cmd.due_tick`.
+    /// Returns the assigned task_id if queued, or an immediate rejection/dedup receipt.
+    pub fn enqueue(&mut self, cmd: Command) -> Result<u64, Receipt> {
+        if cmd.world_id != self.config.world_id || cmd.branch_id != self.config.branch_id {
+            return Err(Receipt {
+                request_id: cmd.request_id,
+                actor_id: cmd.actor_id,
+                event_seq: EventSeq(0),
+                decided_tick: self.now,
+                payload_hash: cmd.payload.canonical_hash(),
+                status: ReceiptStatus::Denied(ErrorCode::WorldMismatch),
+                message: "command world/branch mismatch".to_string(),
+            });
+        }
+
+        let expected_token = self.control_tokens.get(&cmd.actor_id).copied();
+        if expected_token != Some(cmd.control_token) {
+            return Err(Receipt {
+                request_id: cmd.request_id,
+                actor_id: cmd.actor_id,
+                event_seq: EventSeq(0),
+                decided_tick: self.now,
+                payload_hash: cmd.payload.canonical_hash(),
+                status: ReceiptStatus::Denied(ErrorCode::InvalidControlToken),
+                message: "invalid or stale control token".to_string(),
+            });
+        }
+
+        let key = cmd.request_key();
+        let payload_hash = cmd.payload.canonical_hash();
+        if let Some(existing) = self.receipts.get(&key) {
+            if existing.payload_hash == payload_hash {
+                return Err(existing.clone());
+            }
+            return Err(Receipt {
+                request_id: cmd.request_id,
+                actor_id: cmd.actor_id,
+                event_seq: EventSeq(0),
+                decided_tick: self.now,
+                payload_hash,
+                status: ReceiptStatus::Conflict,
+                message: "request_conflict: same request_id with different payload".to_string(),
+            });
+        }
+
+        let order_key = EventOrderKey {
+            due_tick: cmd.due_tick,
+            priority: cmd.priority,
+            actor_id: cmd.actor_id,
+            request_id: cmd.request_id.clone(),
+        };
+
+        // Check if an identical order key is already queued (dedup before execution).
+        if let Some(queued) = self.queue.get(&order_key) {
+            if queued.command.payload.canonical_hash() == payload_hash {
+                return Ok(queued.task_id);
+            }
+            return Err(Receipt {
+                request_id: cmd.request_id,
+                actor_id: cmd.actor_id,
+                event_seq: EventSeq(0),
+                decided_tick: self.now,
+                payload_hash,
+                status: ReceiptStatus::Conflict,
+                message: "request_conflict: queued request_id with different payload".to_string(),
+            });
+        }
+
+        let task_id = self.next_task_id;
+        self.next_task_id += 1;
+        self.queue.insert(
+            order_key,
+            QueuedCommand {
+                task_id,
+                command: cmd,
+            },
+        );
+        Ok(task_id)
+    }
+
+    /// Submit a command and immediately process it if due at or before current tick.
+    pub fn submit_immediate(&mut self, mut cmd: Command) -> Receipt {
+        if cmd.due_tick < self.now {
+            cmd.due_tick = self.now;
+        }
+        let target_tick = cmd.due_tick;
+        let key = cmd.request_key();
+        match self.enqueue(cmd) {
+            Ok(_) => {
+                let _ = self.step_to(target_tick);
+                self.receipts.get(&key).cloned().unwrap_or_else(|| Receipt {
+                    request_id: key.request_id,
+                    actor_id: key.actor_id,
+                    event_seq: EventSeq(0),
+                    decided_tick: self.now,
+                    payload_hash: String::new(),
+                    status: ReceiptStatus::Rejected(ErrorCode::TaskCancelled),
+                    message: "command did not produce a receipt".to_string(),
+                })
+            }
+            Err(receipt) => receipt,
+        }
+    }
+
+    /// Advance the world to `target_tick`, executing due queued commands in canonical order.
+    pub fn step_to(&mut self, target_tick: WorldTick) -> Result<usize, CoreError> {
+        if target_tick < self.now {
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "cannot step backwards from {} to {}",
+                    self.now.0, target_tick.0
+                ),
+            ));
+        }
+        let mut executed = 0usize;
+        while self
+            .queue
+            .first_key_value()
+            .is_some_and(|(k, _)| k.due_tick <= target_tick)
+        {
+            let (order_key, queued) = self.queue.pop_first().expect("checked non-empty");
+            self.now = order_key.due_tick;
+            if self.cancelled_tasks.remove(&queued.task_id) {
+                self.record_cancelled_receipt(&queued.command);
+                continue;
+            }
+            self.execute_command(queued.command);
+            executed += 1;
+        }
+        self.now = target_tick;
+        Ok(executed)
+    }
+
+    fn record_cancelled_receipt(&mut self, cmd: &Command) {
+        let key = cmd.request_key();
+        let event_seq = self.alloc_event_seq();
+        let receipt = Receipt {
+            request_id: cmd.request_id.clone(),
+            actor_id: cmd.actor_id,
+            event_seq,
+            decided_tick: self.now,
+            payload_hash: cmd.payload.canonical_hash(),
+            status: ReceiptStatus::Rejected(ErrorCode::TaskCancelled),
+            message: "deferred task cancelled before execution".to_string(),
+        };
+        self.events.push(BusinessEvent {
+            event_seq,
+            world_tick: self.now,
+            reveal_tick: RevealTick(self.now.0),
+            actor_id: cmd.actor_id,
+            request_id: cmd.request_id.clone(),
+            kind: "task_cancelled".to_string(),
+            detail: receipt.message.clone(),
+        });
+        self.receipts.insert(key, receipt);
+    }
+
+    fn alloc_event_seq(&mut self) -> EventSeq {
+        let seq = EventSeq(self.next_event_seq);
+        self.next_event_seq += 1;
+        seq
+    }
+
+    fn execute_command(&mut self, cmd: Command) {
+        let key = cmd.request_key();
+        let payload_hash = cmd.payload.canonical_hash();
+
+        // Double-check idempotency at execution time; existing receipt stays authoritative.
+        if self.receipts.contains_key(&key) {
+            return;
+        }
+
+        let event_seq = self.alloc_event_seq();
+        let tick = self.now;
+        let result: Result<(String, String), CoreError> = match &cmd.payload {
+            ActionPayload::Mint {
+                to,
+                resource,
+                amount,
+            } => self
+                .ledger
+                .mint(event_seq, tick, *to, resource, *amount, "mint")
+                .map(|()| {
+                    (
+                        "mint".to_string(),
+                        format!("to={} res={} amt={}", to, resource, amount),
+                    )
+                }),
+            ActionPayload::Transfer {
+                to,
+                resource,
+                amount,
+            } => self
+                .ledger
+                .transfer(
+                    MutationMeta {
+                        event_seq,
+                        tick,
+                        reason: &LedgerReason::Transfer,
+                        note: "transfer",
+                    },
+                    cmd.actor_id,
+                    *to,
+                    resource,
+                    *amount,
+                )
+                .map(|()| {
+                    (
+                        "transfer".to_string(),
+                        format!(
+                            "from={} to={} res={} amt={}",
+                            cmd.actor_id, to, resource, amount
+                        ),
+                    )
+                }),
+            ActionPayload::Reserve { resource, amount } => self
+                .ledger
+                .reserve(event_seq, tick, cmd.actor_id, resource, *amount, "reserve")
+                .map(|()| {
+                    (
+                        "reserve".to_string(),
+                        format!("actor={} res={} amt={}", cmd.actor_id, resource, amount),
+                    )
+                }),
+            ActionPayload::Release { resource, amount } => self
+                .ledger
+                .release(event_seq, tick, cmd.actor_id, resource, *amount, "release")
+                .map(|()| {
+                    (
+                        "release".to_string(),
+                        format!("actor={} res={} amt={}", cmd.actor_id, resource, amount),
+                    )
+                }),
+            ActionPayload::Burn { resource, amount } => self
+                .ledger
+                .burn(
+                    MutationMeta {
+                        event_seq,
+                        tick,
+                        reason: &LedgerReason::Burn,
+                        note: "burn",
+                    },
+                    cmd.actor_id,
+                    resource,
+                    *amount,
+                )
+                .map(|()| {
+                    (
+                        "burn".to_string(),
+                        format!("actor={} res={} amt={}", cmd.actor_id, resource, amount),
+                    )
+                }),
+            ActionPayload::ClaimLastUnit {
+                pool_holder,
+                resource,
+                amount,
+            } => self
+                .ledger
+                .transfer(
+                    MutationMeta {
+                        event_seq,
+                        tick,
+                        reason: &LedgerReason::ClaimLastUnit,
+                        note: "claim_last_unit",
+                    },
+                    *pool_holder,
+                    cmd.actor_id,
+                    resource,
+                    *amount,
+                )
+                .map(|()| {
+                    // Record a deterministic authoritative draw linked to this event.
+                    let draw = self.rng.next_u64();
+                    (
+                        "claim_last_unit".to_string(),
+                        format!(
+                            "winner={} pool={} res={} amt={} draw={}",
+                            cmd.actor_id, pool_holder, resource, amount, draw
+                        ),
+                    )
+                }),
+            ActionPayload::SpawnEntity { entity_id, tag } => {
+                if self.entities.contains_key(entity_id) {
+                    Err(CoreError::new(
+                        ErrorCode::DuplicateId,
+                        format!("entity {} already exists", entity_id),
+                    ))
+                } else {
+                    self.entities.insert(
+                        *entity_id,
+                        EntityRecord {
+                            id: *entity_id,
+                            owner: cmd.actor_id,
+                            tag: tag.clone(),
+                            created_tick: tick,
+                        },
+                    );
+                    Ok((
+                        "spawn_entity".to_string(),
+                        format!("entity={} owner={} tag={}", entity_id, cmd.actor_id, tag),
+                    ))
+                }
+            }
+            ActionPayload::CancelTask { task_id } => {
+                self.cancelled_tasks.insert(*task_id);
+                Ok(("cancel_task".to_string(), format!("task_id={}", task_id)))
+            }
+        };
+
+        let receipt = match result {
+            Ok((kind, detail)) => {
+                self.events.push(BusinessEvent {
+                    event_seq,
+                    world_tick: tick,
+                    reveal_tick: RevealTick(tick.0),
+                    actor_id: cmd.actor_id,
+                    request_id: cmd.request_id.clone(),
+                    kind,
+                    detail: detail.clone(),
+                });
+                Receipt {
+                    request_id: cmd.request_id.clone(),
+                    actor_id: cmd.actor_id,
+                    event_seq,
+                    decided_tick: tick,
+                    payload_hash,
+                    status: ReceiptStatus::Applied,
+                    message: detail,
+                }
+            }
+            Err(err) => {
+                self.events.push(BusinessEvent {
+                    event_seq,
+                    world_tick: tick,
+                    reveal_tick: RevealTick(tick.0),
+                    actor_id: cmd.actor_id,
+                    request_id: cmd.request_id.clone(),
+                    kind: "rejected".to_string(),
+                    detail: err.to_string(),
+                });
+                Receipt {
+                    request_id: cmd.request_id.clone(),
+                    actor_id: cmd.actor_id,
+                    event_seq,
+                    decided_tick: tick,
+                    payload_hash,
+                    status: ReceiptStatus::Rejected(err.code),
+                    message: err.to_string(),
+                }
+            }
+        };
+
+        self.receipts.insert(key, receipt);
+    }
+
+    /// Compute canonical SHA-256 digest of authoritative world state.
+    /// Excludes wall timestamps, host names, paths, logs, and caches (E23).
+    pub fn state_digest(&self) -> String {
+        let mut h = CanonicalHasher::new();
+        h.update_str(&self.config.world_id.0);
+        h.update_str(&self.config.branch_id.0);
+        h.update_str(&self.config.core_version);
+        h.update_str(&self.config.rule_version);
+        h.update_str(&self.config.content_version);
+        h.update_u64(self.now.0);
+        h.update_u64(self.next_event_seq);
+        h.update_u64(self.next_task_id);
+        h.update_u64(self.rng.state());
+
+        h.update_u64(self.entities.len() as u64);
+        for (id, rec) in &self.entities {
+            h.update_u64(id.0);
+            h.update_u64(rec.owner.0);
+            h.update_str(&rec.tag);
+            h.update_u64(rec.created_tick.0);
+        }
+
+        h.update_u64(self.control_tokens.len() as u64);
+        for (actor, tok) in &self.control_tokens {
+            h.update_u64(actor.0);
+            h.update_u64(tok.0);
+        }
+
+        h.update_u64(self.queue.len() as u64);
+        for (k, v) in &self.queue {
+            h.update_u64(k.due_tick.0);
+            h.update_u64(k.priority as u64);
+            h.update_u64(k.actor_id.0);
+            h.update_str(&k.request_id.0);
+            h.update_u64(v.task_id);
+            h.update_str(&v.command.payload.canonical_hash());
+        }
+
+        h.update_u64(self.cancelled_tasks.len() as u64);
+        for tid in &self.cancelled_tasks {
+            h.update_u64(*tid);
+        }
+
+        h.update_u64(self.receipts.len() as u64);
+        for (k, r) in &self.receipts {
+            h.update_str(&k.world_id.0);
+            h.update_str(&k.branch_id.0);
+            h.update_u64(k.actor_id.0);
+            h.update_str(&k.request_id.0);
+            h.update_u64(r.event_seq.0);
+            h.update_u64(r.decided_tick.0);
+            h.update_str(&r.payload_hash);
+            h.update_str(&format!("{:?}", r.status));
+        }
+
+        self.ledger.hash_into(&mut h);
+        h.finalize_hex()
+    }
+}

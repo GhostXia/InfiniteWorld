@@ -1,0 +1,155 @@
+use crate::clock::{RevealTick, WorldTick};
+use crate::digest::CanonicalHasher;
+use crate::error::ErrorCode;
+use crate::id::{ActorId, EntityId, EventSeq, RequestId, ResourceId};
+
+/// Generic base action payloads (no game-specific content in core).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ActionPayload {
+    Mint {
+        to: ActorId,
+        resource: ResourceId,
+        amount: u64,
+    },
+    Transfer {
+        to: ActorId,
+        resource: ResourceId,
+        amount: u64,
+    },
+    Reserve {
+        resource: ResourceId,
+        amount: u64,
+    },
+    Release {
+        resource: ResourceId,
+        amount: u64,
+    },
+    Burn {
+        resource: ResourceId,
+        amount: u64,
+    },
+    /// Contention action: claim up to `amount` from `pool_holder` into caller's account.
+    /// Deterministic tie-breaking resolves simultaneous claims regardless of enqueue order.
+    ClaimLastUnit {
+        pool_holder: ActorId,
+        resource: ResourceId,
+        amount: u64,
+    },
+    /// Register an opaque entity owned by the caller.
+    SpawnEntity {
+        entity_id: EntityId,
+        tag: String,
+    },
+    /// Mark a previously scheduled deferred task as cancelled so it will not fire (E25).
+    CancelTask {
+        task_id: u64,
+    },
+}
+
+impl ActionPayload {
+    /// Canonical hash of the normalized action content used for request_conflict checks (E10).
+    pub fn canonical_hash(&self) -> String {
+        let mut h = CanonicalHasher::new();
+        match self {
+            ActionPayload::Mint {
+                to,
+                resource,
+                amount,
+            } => {
+                h.update_str("mint");
+                h.update_u64(to.0);
+                h.update_str(&resource.0);
+                h.update_u64(*amount);
+            }
+            ActionPayload::Transfer {
+                to,
+                resource,
+                amount,
+            } => {
+                h.update_str("transfer");
+                h.update_u64(to.0);
+                h.update_str(&resource.0);
+                h.update_u64(*amount);
+            }
+            ActionPayload::Reserve { resource, amount } => {
+                h.update_str("reserve");
+                h.update_str(&resource.0);
+                h.update_u64(*amount);
+            }
+            ActionPayload::Release { resource, amount } => {
+                h.update_str("release");
+                h.update_str(&resource.0);
+                h.update_u64(*amount);
+            }
+            ActionPayload::Burn { resource, amount } => {
+                h.update_str("burn");
+                h.update_str(&resource.0);
+                h.update_u64(*amount);
+            }
+            ActionPayload::ClaimLastUnit {
+                pool_holder,
+                resource,
+                amount,
+            } => {
+                h.update_str("claim_last_unit");
+                h.update_u64(pool_holder.0);
+                h.update_str(&resource.0);
+                h.update_u64(*amount);
+            }
+            ActionPayload::SpawnEntity { entity_id, tag } => {
+                h.update_str("spawn_entity");
+                h.update_u64(entity_id.0);
+                h.update_str(tag);
+            }
+            ActionPayload::CancelTask { task_id } => {
+                h.update_str("cancel_task");
+                h.update_u64(*task_id);
+            }
+        }
+        h.finalize_hex()
+    }
+}
+
+/// Authoritative business event emitted after state commit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BusinessEvent {
+    pub event_seq: EventSeq,
+    pub world_tick: WorldTick,
+    pub reveal_tick: RevealTick,
+    pub actor_id: ActorId,
+    pub request_id: RequestId,
+    pub kind: String,
+    pub detail: String,
+}
+
+/// Outcome of a submitted command.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReceiptStatus {
+    Applied,
+    Rejected(ErrorCode),
+    Conflict,
+    Denied(ErrorCode),
+}
+
+/// Durable-style receipt returned and cached per RequestKey.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Receipt {
+    pub request_id: RequestId,
+    pub actor_id: ActorId,
+    pub event_seq: EventSeq,
+    pub decided_tick: WorldTick,
+    pub payload_hash: String,
+    pub status: ReceiptStatus,
+    pub message: String,
+}
+
+/// Deterministic ordering key for simultaneous events at the same tick.
+/// Independent of internal enqueue order, threads, or container iteration (E09).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct EventOrderKey {
+    pub due_tick: WorldTick,
+    /// Lower number executes first (explicit rule priority).
+    pub priority: u32,
+    pub actor_id: ActorId,
+    pub request_id: RequestId,
+}

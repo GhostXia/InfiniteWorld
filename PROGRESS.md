@@ -1,27 +1,114 @@
 # 星枢开发进度
 
-**当前停在构建前。已建立 Git 版本管理和私密仓库 GhostXia/InfiniteWorld。** 等待明确开工指令后再初始化游戏工程、安装依赖、编写游戏代码或执行构建。
+**当前已完成 M0 世界核心模块化构建与本地离线验证（内存演练版，无持久化/无网络/无图形界面）。** 尚未进入 M1 协议服务或 M3 SQLite 正式持久化。
 
 ## 接手顺序
 
 1. 阅读 [AGENTS.md](AGENTS.md) 和 [工程构建与开发约束 v1.1](docs/星枢工程构建与开发约束_v1.1.md)。
-2. 阅读 [星枢底座方案 v1.5](docs/星枢底座方案_v1.5.md) 第 26.1–26.3 节和第 27 节。架构基线保持 v1.5，底座 v0.1.0 为目标版本，协议 0.1 为草案。
-3. 核对本页的授权边界、工作区现状和最近验证结果。旧版方案及外部游戏操作记录仅供参考。
+2. 阅读 [星枢底座方案 v1.5](docs/星枢底座方案_v1.5.md) 第 26.1–26.3 节和第 27 节。架构基线保持 v1.5，底座程序 v0.1.0，协议 0.1 仍为草案。
+3. 核对本页的授权边界、工作区现状、模块结构与最近验证结果。旧版方案及外部游戏操作记录仅供参考。
 
-## 已完成与决策
+## 已完成与模块结构
 
-- [v1.0 反向审计](docs/星枢工程构建与开发约束_v1.0_反向审计.md)的 28 项发现已纳入 v1.1，验收扩展至 E01–E32。保留 [工程规范 v1.0](docs/星枢工程构建与开发约束_v1.0.md) 供追溯。尚未进入 M0。
-- 项目路径统一相对引用，仅运行时临时解析实际位置并检查资源边界。迁移后保留开发、实验与世界进度，第三方工具自动生成的临时编译缓存可失效重建。
-- 首版按单机、单进程、无界面世界核心推进。M0 使用内存演练，不承诺崩溃恢复。后续正式持久化首选 SQLite。
+### 工具链与工程基线
 
-## 验证与未完成项
+- **Rust 工具链**：`rustc 1.100.1 (20ddd0171 2026-11-25)` / `cargo 1.100.1 (3acc79c0c 2026-11-05)`（已由 `1.96.0` 显式升级并完成回归校验），已实测平台为 `x86_64-pc-windows-gnu`（Linux 尚未实测，暂不宣称支持）。
+- **版本固定**：[Cargo.toml](Cargo.toml) 声明 `edition = "2024"`、`rust-version = "1.100.1"`；已生成 [Cargo.lock](Cargo.lock)；[.gitignore](.gitignore) 已忽略 `/target/`。
+- **零外部依赖决策**：M0 核心与 CLI 仅使用 Rust 标准库，避免联网拉取依赖并保证 [E05] 离线构建与测试开箱即用。配置夹具使用 JSON（[fixtures/m0_baseline.json](fixtures/m0_baseline.json)），待 M1/M3 需要再按需引入 `serde`/SQLite。
+- **摘要算法决策**：`xingshu-core/src/digest.rs` 内置纯 Rust SHA-256（已通过 `"abc"` 标准向量核对），用于固定字段顺序与小端编码的状态摘要，排除现实时间、机器名、路径和缓存。
 
-- 当前仅有文档交付。Git 主分支为 main，首次提交 b8acf22。用 git log -1 核对当前提交，git status --short 核对未提交修改。其他历史资料仍有未跟踪文件，勿整目录提交。尚未初始化 Rust 工程，无正式构建、运行或测试命令。
-- 本轮仅检查文档链接、审计和验收编号及提交范围。E01–E18、E20–E32 未测，尚无对应实现或构建环境。E19 待下一次独立接手验证。未执行游戏构建、迁移、回放或性能测试。
-- 目前无可运行版本、存档兼容范围或运行失败记录。尚未确定 Rust 具体版本、支持平台范围及现实时间追赶策略。分别在接入工具链、接入现实时间前记录决定。
+### 模块划分
 
-## 获准开工后的下一步
+- [crates/xingshu-core](crates/xingshu-core/Cargo.toml)：纯底座核心库（不含 World-001 业务内容）
+  - `id.rs`：稳定不透明标识（`WorldId`、`BranchId`、`ActorId`、`EntityId`、`ResourceId`、`EventSeq`、`RequestId`、`ControlToken`、`RequestKey`）。
+  - `clock.rs`：分离的 `WorldTick`、`RevealTick`、`WallTimeMs`（后者不进入摘要）及溢出检查。
+  - `rng.rs`：`DeterministicRng`（SplitMix64）及只读派生采样 `peek_derived`（观察/预览不消耗正式随机状态）。
+  - `digest.rs`：`CanonicalHasher`（纯 Rust SHA-256，长度前缀 UTF-8 编码）。
+  - `resource.rs`：`ResourceLedger` 区分 `owned`/`reserved`/`available`，逐笔记录 `LedgerEntry`，提供 `MutationMeta` 公共变更上下文与 `verify_conservation()` 守恒检查。
+  - `event.rs`：`ActionPayload`（含规范化哈希）、`BusinessEvent`、`Receipt`/`ReceiptStatus`、`EventOrderKey`（`(due_tick, priority, actor_id, request_id)` 决定同刻顺序）。
+  - `command.rs`：`Command` 命令信封及 `request_key()`。
+  - `world.rs`：`World` 单进程权威状态机（入队校验、控制代号、按 `(world, branch, actor, request_id)` 查重与 `Conflict` 拒绝、`step_to` 按序推进、延迟任务取消校验、`state_digest()`）。
+  - `error.rs`：稳定错误码 `ErrorCode` 与 `CoreError`。
+- [crates/xingshu-cli](crates/xingshu-cli/Cargo.toml)：无界面运行入口 `xingshu`
+  - `paths.rs`：相对路径边界校验 `resolve_under_root`（拒绝绝对路径、`..` 与越界符号链接）。
+  - `scenarios.rs`：M0 固定验证场景（`empty`、`contention`、`swap-order`、`retry-dedup`、`conservation`、`rng-isolation`、`deferred-cancel`）。
+  - `main.rs`：子命令 `empty`、`run-m0`、`replay-check`、`check-path`，输出 JSON。
+- [scripts/check.ps1](scripts/check.ps1)：基于 `$PSScriptRoot` 相对路径的统一验证入口（可从任意子目录调用）。
+- [fixtures/m0_baseline.json](fixtures/m0_baseline.json)：M0 场景声明式基线参数。
+- [crates/xingshu-core/tests/m0_acceptance.rs](crates/xingshu-core/tests/m0_acceptance.rs)：M0 核心集成验收测试。
 
-先核对工作区变更，固定工具链并记录可复现入口。按 M0 用固定输入验证空世界推进、同刻争用最后一份资源、交换入队顺序和重复请求。保留业务事件、最终摘要与可运行检查。暂不搭建网络、图形前端或多节点服务。
+## 实际命令与验证结果
 
-后续每次交接更新本页，记录里程碑、变更与决策、实际命令、验证结果及证据位置、未测原因、已知问题和下一步。
+已从仓库根目录及子目录 `crates/xingshu-cli` 执行以下命令（**零警告、全部通过**）：
+
+```powershell
+# 统一相对路径入口（从 crates/xingshu-cli 调用）
+pwsh -File ../../scripts/check.ps1
+```
+
+等价分步命令：
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --offline -- -D warnings
+cargo test --workspace --offline
+cargo run --offline --bin xingshu -- run-m0 --scenario all
+cargo run --offline --bin xingshu -- replay-check --scenario all
+```
+
+### 实测结果摘要
+
+- 单元测试（`xingshu-cli`）：1 passed, 0 failed (`paths::tests::e21_rejects_parent_traversal_and_absolute_paths`)。
+- 集成测试（`xingshu-core/tests/m0_acceptance.rs`）：8 passed, 0 failed：
+  - `sha256_known_vector_abc`
+  - `e07_e18_empty_world_advances_without_content`
+  - `e08_e09_swap_enqueue_order_and_d1_replay_match`
+  - `e10_dedup_conflict_and_control_token`
+  - `e16_e26_conservation_reserve_and_rejection`
+  - `e23_digest_detects_queue_reserve_and_rng_changes`
+  - `e24_preview_rng_does_not_affect_authoritative_state`
+  - `e25_cancelled_deferred_task_does_not_fire`
+- CLI `run-m0 --scenario all` 与 `replay-check --scenario all`：7/7 场景 `passed: true`，两次 D1 重放摘要完全一致：
+  - `empty`: `a36be9f17af1e5d5899b70aa890033a97045c689fa1aec527d90857f76033541`
+  - `swap-order`: `9058deb37e0a8251aa7a8cb363f2fec931f2029d50377ce2e581ed7669ee2587` (`forward_eq_reverse=true events_eq=true`)
+  - `retry-dedup`: `ddb3ab9f382ec2a793964538bc468567aa284c45120c4b6c17b6195cccd225df`
+  - `conservation`: `7a4bb333a7e5425b721f57cb128409f47b29d70266598c418b57febc6e2e4608`
+  - `rng-isolation`: `187f06008f20b931fbcbeabfeed8e6bc97b571e30262da3d5f21b1bb03a8a131`
+  - `deferred-cancel`: `b7ee9fed46412786477243f9393351b5b6ba33a6a6eabbc038a3775a2856206a`
+
+## 工程验收 E01–E32 状态
+
+| 状态 | 编号 | 证据或未测原因 |
+|---|---|---|
+| 通过 | E05 | `cargo test --workspace --offline` 与 `cargo run --offline` 通过（零外部依赖） |
+| 通过（M0） | E06 | 无密钥/无模型服务时核心推进并通过测试；M4 自主居民待复验 |
+| 通过 | E07 | `xingshu empty` / `e07_e18_empty_world_advances_without_content` 无图形设备运行通过 |
+| 通过 | E08 | D1 重复运行与 `replay-check --scenario all` 摘要一致 |
+| 通过 | E09 | `e08_e09_swap_enqueue_order_and_d1_replay_match` 与 `swap-order` 通过 |
+| 通过（内存） | E10 | `e10_dedup_conflict_and_control_token` 与 `retry-dedup` 通过；并发与持久化后待复验 |
+| 通过（M0） | E16 | `e16_e26_conservation_reserve_and_rejection` 与 `conservation` 通过 |
+| 通过（M0） | E18 | 空世界无 World-001 依赖；M9 独立包待复验 |
+| 通过（基础） | E21 | `paths::tests::e21_rejects_parent_traversal_and_absolute_paths` 通过；符号链接/目录联接专项用例待补 |
+| 通过 | E23 | `e23_digest_detects_queue_reserve_and_rng_changes` 通过 |
+| 通过 | E24 | `e24_preview_rng_does_not_affect_authoritative_state` 与 `rng-isolation` 通过 |
+| 通过 | E25 | `e25_cancelled_deferred_task_does_not_fire` 与 `deferred-cancel` 通过 |
+| 通过（基础） | E26 | `InsufficientAvailable` 拒绝不扣减且保留回执；事务回滚与玩法失败成本待后续模块扩展 |
+| 未测 | E01–E04 | 尚未执行“构建中途暂停→迁移含中文和空格目录/跨盘→丢弃缓存重建→干净环境复验” |
+| 未测 | E11–E14 | 尚未接入正式 SQLite 持久化、存档迁移、损坏检测或多世界隔离运行测试 |
+| 未测 | E15, E28, E29 | M1 协议层、角色投影、增量游标与撤权尚未实现 |
+| 未测 | E17 | 尚未接入现实时间与休眠追赶策略 |
+| 待下一次接手验证 | E19 | 本次已更新交接文档，待独立接手者验证 |
+| 未测 | E20, E22, E27, E30–E32 | 对应模拟优化、D2–D4 跨环境对照、规则升级、多实例接管、内容包加载及事件级联尚未实现 |
+
+## 已知限制与工作区说明
+
+- **内存演练限制**（见 `world.rs` 内 `ponytail:` 注释）：当前 `World` 全量状态、查重表和事件均保存在内存中，**不承诺崩溃恢复**。升级路径为 M3 接入 SQLite 同一事务写入状态变更、回执与待投递记录。
+- **尚未提交 Git**：本次构建产物与修改尚未 `git commit`；工作区中仍有既有未跟踪的历史文档/资料，提交时切勿整目录盲目 `git add .`。
+- **尚未实测平台与策略**：Linux 平台、现实时间追赶策略、并发网络入口均未实现/未测。
+
+## 后续建议（待明确指令后推进）
+
+1. 按工程约束先补做 E01/E04 迁移与丢弃缓存重建验证（可选，或随 M1 一并执行）。
+2. 进入 **M1 协议层**：新增最小模块或 crate 实现四类调用（Describe/Observe/Act/Subscribe）、角色可见性投影（`reveal_tick` 过滤）、不透明增量游标、命令行脚本样例与 E15/E28/E29 验证。
+3. 进入 **M2 契约与验证**：加入差分轨迹对比与故障注入回归（故意注入重复扣减检出首个差异，验证 E20）。
+4. 进入 **M3 农田与持久化**：接入 SQLite 原子事务、存档版本与损坏拒载（E11–E13）、浇水/断渠/秘密破坏时间线验收。
