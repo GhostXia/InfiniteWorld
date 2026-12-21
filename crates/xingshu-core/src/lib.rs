@@ -4,6 +4,7 @@
 //! zero network/GUI dependencies, deterministic ordering, traceable resource
 //! accounting, idempotent command deduplication, and canonical state digests.
 
+pub mod cascade;
 pub mod clock;
 pub mod command;
 pub mod contract;
@@ -17,7 +18,8 @@ pub mod rng;
 pub mod rules;
 pub mod world;
 
-pub use clock::{RevealTick, WallTimeMs, WorldTick};
+pub use cascade::CascadeGuard;
+pub use clock::{RevealTick, TimeBridge, WallTimeMs, WorldTick};
 pub use command::Command;
 pub use contract::{TraceDiff, TraceStep, diff_traces, extract_trace, verify_world_invariants};
 pub use digest::CanonicalHasher;

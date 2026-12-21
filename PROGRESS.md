@@ -22,7 +22,7 @@
 
 | Crate | 里程碑 | 职责 | 关键验收 |
 |---|---|---|---|
-| [crates/xingshu-core](crates/xingshu-core/Cargo.toml) | M0 / M1 / M2 / M9 / E27 | 纯底座核心：标识、时钟、隔离 RNG、SHA-256 摘要、守恒账本、同刻序、`World` 状态机（含 `replay` 确定性重建）、协议 0.1 四类调用（含 `(reveal_tick, event_seq)` 不透明游标）、差分轨迹、不变量检查、规则生效点与在途义务版本固定（`rules.rs`） | 18 个集成测试（`m0_acceptance`、`m1_protocol`、`m2_contracts`、`m9_standalone`、`e27_rules`） |
+| [crates/xingshu-core](crates/xingshu-core/Cargo.toml) | M0 / M1 / M2 / M9 / E17 / E27 / E32 | 纯底座核心：标识、时钟（含 `TimeBridge` 回拨与分段追赶）、隔离 RNG、SHA-256 摘要、守恒账本、同刻序、`World` 状态机（含 `replay` 确定性重建）、协议 0.1 四类调用（含 `(reveal_tick, event_seq)` 不透明游标）、差分轨迹、不变量检查、规则生效点与在途义务锁定（`rules.rs`）、级联熔断保护（`cascade.rs`） | 20 个集成测试（`m0_acceptance`、`m1_protocol`、`m2_contracts`、`m9_standalone`、`e27_rules`、`e17_e32_guards`） |
 | [crates/xingshu-cli](crates/xingshu-cli/Cargo.toml) | M0 / M1 / M2 / M7 | 无界面运行入口 `xingshu`（子命令：`empty`、`run-m0`、`replay-check`、`m1-demo`、`m2-diff`、`bench`、`check-path`），不依赖任何玩法包 | 1 个路径越界单元测试（E21） |
 | [crates/xingshu-pack-farm](crates/xingshu-pack-farm/Cargo.toml) | M3 | 独立农田规则包：生长时间线、参考逐分钟对照、同刻冲突、世代号防旧定时器、修复窗口与终拒、版本化原子文件快照持久化 | 5 个集成测试（含 5,748 组有序同刻对） |
 | [crates/xingshu-agent](crates/xingshu-agent/Cargo.toml) | M4 | 独立自主角色运行时：仅通过 M1 公开协议 `observe`/`subscribe`/`act` 交互，含可替换 `DecisionPolicy` 与零依赖 `UtilityPolicy` | 2 个集成测试（1+10 NPC 离线推进、12 人全自主港口） |
@@ -47,7 +47,7 @@ cargo run --release --offline --bin xingshu -- bench
 ```
 
 - **格式与静态检查**：`cargo fmt` 与 `clippy -D warnings` 全部通过（**零警告**）。
-- **测试总计**：**38/38 通过**（`xingshu-core` 18 + `xingshu-cli` 1 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-store-sqlite` 4）。
+- **测试总计**：**40/40 通过**（`xingshu-core` 20 + `xingshu-cli` 1 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-store-sqlite` 4）。
 - **跨盘纯英文迁移与丢弃缓存重建（E01 / E02 / E04 / E05）**：已将源码与 `Cargo.lock` 复制到 `D:\temp\xingshu_e01_mig`（不含 `target/`），从子目录 `crates\xingshu-cli` 执行 `pwsh -File ../../scripts/check.ps1` 全部离线通过，7 组 M0 回放摘要逐位一致。
 - **E18 解耦复验**：仅编译测试 `xingshu-core` + `xingshu-cli`（18/18 通过），完全不依赖农田、工厂、经济或自主角色包。
 - **M7 Benchmark-001（Release 单机核心单步基准，非联网承载承诺）**：
@@ -82,7 +82,7 @@ cargo run --release --offline --bin xingshu -- bench
 | 通过（纯英文/跨盘） | E01, E02, E04 | 已在无 `target/` 缓存下跨盘迁移至 `D:\temp\xingshu_e01_mig` 并离线通过全部 38 项测试与 7 组回放（按用户决策不做非英文目录支持） |
 | 通过（E27） | E27 | `rules.rs` 与 `e27_rules.rs` 验证规则生效点与在途义务锁定旧版本 |
 | 通过（基础） | E12, E14 | 验证可恢复备份校验与多世界/分支隔离；正式旧版本→新版本 Schema 迁移脚本待首次升版时补充 |
-| 未测 | E17 | 现实时间回拨/休眠追赶策略尚未接入 |
+| 通过（E17 / E32） | E17, E32 | `TimeBridge` 防时钟回拨与有界追赶；`CascadeGuard` 按深度/单刻预算熔断并支持显式恢复 |
 | 未测 | E22, E27, E30–E32 | D2–D4 跨环境/Linux、规则版本升级、多实例接管、内容包动态加载与级联熔断尚未实现 |
 
 ## 本地 Git 提交规则与已知边界
