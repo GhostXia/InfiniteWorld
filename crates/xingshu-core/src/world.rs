@@ -569,4 +569,23 @@ impl World {
         self.ledger.hash_into(&mut h);
         h.finalize_hex()
     }
+
+    /// Deterministically rebuild a world from its initial config, control grants,
+    /// accepted command log, and target tick (D1/D2 replay verification).
+    pub fn replay(
+        config: WorldConfig,
+        grants: &[(ActorId, ControlToken)],
+        commands: &[Command],
+        target_tick: WorldTick,
+    ) -> Result<Self, CoreError> {
+        let mut world = Self::new_empty(config);
+        for &(actor, token) in grants {
+            world.grant_control(actor, token);
+        }
+        for cmd in commands {
+            let _ = world.enqueue(cmd.clone());
+        }
+        world.step_to(target_tick)?;
+        Ok(world)
+    }
 }

@@ -22,13 +22,13 @@
 
 | Crate | 里程碑 | 职责 | 关键验收 |
 |---|---|---|---|
-| [crates/xingshu-core](crates/xingshu-core/Cargo.toml) | M0 / M1 / M2 / M9 | 纯底座核心：标识、时钟、隔离 RNG、SHA-256 摘要、守恒账本、同刻序、`World` 状态机、协议 0.1 四类调用（含 `(reveal_tick, event_seq)` 不透明游标）、差分轨迹与不变量检查 | 17 个集成测试（`m0_acceptance`、`m1_protocol`、`m2_contracts`、`m9_standalone`） |
+| [crates/xingshu-core](crates/xingshu-core/Cargo.toml) | M0 / M1 / M2 / M9 | 纯底座核心：标识、时钟、隔离 RNG、SHA-256 摘要、守恒账本、同刻序、`World` 状态机（含 `replay` 确定性重建）、协议 0.1 四类调用（含 `(reveal_tick, event_seq)` 不透明游标）、差分轨迹与不变量检查 | 17 个集成测试（`m0_acceptance`、`m1_protocol`、`m2_contracts`、`m9_standalone`） |
 | [crates/xingshu-cli](crates/xingshu-cli/Cargo.toml) | M0 / M1 / M2 / M7 | 无界面运行入口 `xingshu`（子命令：`empty`、`run-m0`、`replay-check`、`m1-demo`、`m2-diff`、`bench`、`check-path`），不依赖任何玩法包 | 1 个路径越界单元测试（E21） |
 | [crates/xingshu-pack-farm](crates/xingshu-pack-farm/Cargo.toml) | M3 | 独立农田规则包：生长时间线、参考逐分钟对照、同刻冲突、世代号防旧定时器、修复窗口与终拒、版本化原子文件快照持久化 | 5 个集成测试（含 5,748 组有序同刻对） |
 | [crates/xingshu-agent](crates/xingshu-agent/Cargo.toml) | M4 | 独立自主角色运行时：仅通过 M1 公开协议 `observe`/`subscribe`/`act` 交互，含可替换 `DecisionPolicy` 与零依赖 `UtilityPolicy` | 2 个集成测试（1+10 NPC 离线推进、12 人全自主港口） |
 | [crates/xingshu-pack-factory](crates/xingshu-pack-factory/Cargo.toml) | M5 | 独立区域与工厂规则包：区域容量隔离、双端中继原子扣费、矿脉守恒、最大余额法比例分配（`137`、`5:3:2` → `69/41/27`）、断供备用线切换 | 4 个集成测试（R47/R48/R50/R51） |
 | [crates/xingshu-pack-econ](crates/xingshu-pack-econ/Cargo.toml) | M6 | 独立经济与组织规则包：快照权重投票与撤权/覆盖、多签去重与日限额防拆单、双案防超支冻结、解散先清债再分配 | 4 个集成测试（R15/R17/R18/R78） |
-| [crates/xingshu-store-sqlite](crates/xingshu-store-sqlite/Cargo.toml) | 持久化 | 独立 SQLite 适配器（`rusqlite` bundled）：WAL + FULL、`BEGIN IMMEDIATE` 单事务原子提交事件/回执/outbox、`PRAGMA integrity_check` 与版本拒载、多世界/分支隔离、迁移前备份校验 | 3 个集成测试（E11–E14） |
+| [crates/xingshu-store-sqlite](crates/xingshu-store-sqlite/Cargo.toml) | 持久化 | 独立 SQLite 适配器（`rusqlite` bundled）：WAL + FULL、`BEGIN IMMEDIATE` 单事务原子提交事件/回执/outbox、`PRAGMA integrity_check` 与版本拒载、多世界/分支隔离、迁移前备份校验、`verify_recovery` D2 恢复校验 | 4 个集成测试（E11–E14、E22 D2） |
 
 **文档与脚本**：
 - [docs/protocol-0.1-guide.md](docs/protocol-0.1-guide.md)：M8 公开协议 0.1 开发者指南与最小接入示例。
@@ -47,7 +47,7 @@ cargo run --release --offline --bin xingshu -- bench
 ```
 
 - **格式与静态检查**：`cargo fmt` 与 `clippy -D warnings` 全部通过（**零警告**）。
-- **测试总计**：**36/36 通过**（`xingshu-core` 17 + `xingshu-cli` 1 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-store-sqlite` 3）。
+- **测试总计**：**37/37 通过**（`xingshu-core` 17 + `xingshu-cli` 1 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-store-sqlite` 4）。
 - **E18 解耦复验**：仅编译测试 `xingshu-core` + `xingshu-cli`（18/18 通过），完全不依赖农田、工厂、经济或自主角色包。
 - **M7 Benchmark-001（Release 单机核心单步基准，非联网承载承诺）**：
   - `10` actors / `10` events：`0.094 ms`

@@ -175,3 +175,64 @@ fn e12_e13_backup_verification_and_incompatible_version_rejection() {
     let _ = fs::remove_file(&bak);
     let _ = fs::remove_file(&bad);
 }
+
+#[test]
+fn e22_d2_restart_replay_matches_sqlite_digest_and_trace() {
+    let db = temp_db("e22_d2_recovery.db");
+    let cfg = WorldConfig::empty_default("d2-world", 20261221);
+    let grants = [(ActorId(1), ControlToken(1)), (ActorId(2), ControlToken(1))];
+    let res = ResourceId("ether".to_string());
+    let commands = [
+        Command {
+            world_id: cfg.world_id.clone(),
+            branch_id: cfg.branch_id.clone(),
+            actor_id: ActorId(1),
+            control_token: ControlToken(1),
+            request_id: RequestId("m1".into()),
+            due_tick: WorldTick(1),
+            priority: 0,
+            payload: ActionPayload::Mint {
+                to: ActorId(1),
+                resource: res.clone(),
+                amount: 100,
+            },
+        },
+        Command {
+            world_id: cfg.world_id.clone(),
+            branch_id: cfg.branch_id.clone(),
+            actor_id: ActorId(1),
+            control_token: ControlToken(1),
+            request_id: RequestId("t1".into()),
+            due_tick: WorldTick(5),
+            priority: 0,
+            payload: ActionPayload::Transfer {
+                to: ActorId(2),
+                resource: res.clone(),
+                amount: 35,
+            },
+        },
+    ];
+
+    {
+        let w = World::replay(cfg.clone(), &grants, &commands, WorldTick(10)).unwrap();
+        let mut store = SqliteWorldStore::open(&db).unwrap();
+        store.commit_atomic(&w, &[]).unwrap();
+    }
+
+    // Reopen fresh SQLite connection and independently replay.
+    let store = SqliteWorldStore::open(&db).unwrap();
+    let replayed = World::replay(cfg, &grants, &commands, WorldTick(10)).unwrap();
+    store.verify_recovery(&replayed).unwrap();
+
+    // Wrong tick must be caught by verify_recovery.
+    let wrong_tick = World::replay(
+        WorldConfig::empty_default("d2-world", 20261221),
+        &grants,
+        &commands,
+        WorldTick(11),
+    )
+    .unwrap();
+    assert!(store.verify_recovery(&wrong_tick).is_err());
+
+    let _ = fs::remove_file(&db);
+}

@@ -313,4 +313,53 @@ impl SqliteWorldStore {
         let _verified = Self::open(backup)?;
         Ok(())
     }
+
+    /// Read persisted `(world_tick, state_digest)` from `schema_meta`.
+    pub fn load_meta_digest(&self) -> Result<(u64, String), CoreError> {
+        self.conn
+            .query_row(
+                "SELECT world_tick, state_digest FROM schema_meta WHERE id = 1;",
+                [],
+                |r| Ok((r.get::<_, i64>(0)? as u64, r.get::<_, String>(1)?)),
+            )
+            .map_err(|e| db_err("read meta digest", e))
+    }
+
+    /// Verify that a replayed `World` matches the persisted tick, canonical digest,
+    /// and complete event trace stored in SQLite (E11, E20, E22 D2).
+    pub fn verify_recovery(&self, replayed: &World) -> Result<(), CoreError> {
+        let cfg = replayed.config();
+        let (saved_tick, saved_digest) = self.load_meta_digest()?;
+        if replayed.now().0 != saved_tick {
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "recovery tick mismatch: persisted={saved_tick} replayed={}",
+                    replayed.now().0
+                ),
+            ));
+        }
+        let actual_digest = replayed.state_digest();
+        if actual_digest != saved_digest {
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "recovery digest mismatch: persisted={saved_digest} replayed={actual_digest}"
+                ),
+            ));
+        }
+        let saved_events = self.load_events(&cfg.world_id, &cfg.branch_id)?;
+        let saved_trace: Vec<xingshu_core::TraceStep> = saved_events
+            .iter()
+            .map(xingshu_core::TraceStep::from)
+            .collect();
+        let replayed_trace = xingshu_core::extract_trace(replayed);
+        if let Some(diff) = xingshu_core::diff_traces(&saved_trace, &replayed_trace) {
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                format!("recovery trace mismatch: {}", diff.reason),
+            ));
+        }
+        Ok(())
+    }
 }
