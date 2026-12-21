@@ -4,6 +4,10 @@
 //! resources, and public actions are exposed, while keeping privileged/dev ops
 //! permanently unreachable from the public boundary (E15, E24, E28, E29, R93, R94).
 
+pub mod access;
+
+pub use access::{AccessControl, ActorPermission, UserRole, VisibilityScope};
+
 use std::collections::BTreeSet;
 use std::fmt;
 

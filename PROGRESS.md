@@ -33,7 +33,7 @@
 | [crates/xingshu-pack-intel](crates/xingshu-pack-intel/Cargo.toml) | 情报传播 | 独立情报与消息规则包：`reveal_tick` 延迟、截信、转述跳数与篡改、接收投影隐藏真实性标记 | 1 个集成测试（R40） |
 | [crates/xingshu-pack-flow](crates/xingshu-pack-flow/Cargo.toml) | 环境流场 | 独立轻量物理/流场扩散包：纯整数守恒、阀门通断、容量限流（零浮点） | 1 个集成测试（R34/R61） |
 | [crates/xingshu-store-sqlite](crates/xingshu-store-sqlite/Cargo.toml) | 持久化 | 独立 SQLite 适配器（`rusqlite` bundled）：WAL + FULL、`BEGIN IMMEDIATE` 单事务原子提交事件/回执/outbox、`PRAGMA integrity_check` 与版本拒载、多世界/分支隔离、迁移前备份校验、`verify_recovery` D2 恢复校验、`writer_lease` 写者租约防双写（E30） | 5 个集成测试（E11–E14、E22 D2、E30） |
-| [crates/xingshu-api](crates/xingshu-api/Cargo.toml) | 可配置接口网关 | 服主/管理员可自定义 `ApiExposurePolicy`（按需开关 `describe`/余额/实体/事件/`subscribe`、动作白名单、资源白名单）并输出 2D/3D 通用 JSON 只读视图 `UiSnapshotView`，特权操作永久不可开启（E28） | 2 个集成测试 |
+| [crates/xingshu-api](crates/xingshu-api/Cargo.toml) | 可配置接口网关 | 服主/管理员可自定义 `ApiExposurePolicy`（动作/资源/字段白名单）、`AccessControl`（`Owner` 强制全可见，可按需下放 `Admin`/`Player` 只读/修改/再授权与 `VisibilityScope`），并输出 2D/3D 通用 JSON 视图 `UiSnapshotView`，特权操作永久不可开启（E28） | 3 个集成测试 |
 
 **文档与脚本**：
 - [docs/protocol-0.1-guide.md](docs/protocol-0.1-guide.md)：M8 公开协议 0.1 开发者指南与最小接入示例。
@@ -52,7 +52,7 @@ cargo run --release --offline --bin xingshu -- bench
 ```
 
 - **格式与静态检查**：`cargo fmt` 与 `clippy -D warnings` 全部通过（**零警告**）。
-- **测试总计**：**50/50 通过**（12 个 crate：`xingshu-core` 22 + `xingshu-cli` 1 + `xingshu-api` 2 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-pack-recipe` 1 + `xingshu-pack-contract` 2 + `xingshu-pack-intel` 1 + `xingshu-pack-flow` 1 + `xingshu-store-sqlite` 5）。
+- **测试总计**：**51/51 通过**（12 个 crate：`xingshu-core` 22 + `xingshu-cli` 1 + `xingshu-api` 3 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-pack-recipe` 1 + `xingshu-pack-contract` 2 + `xingshu-pack-intel` 1 + `xingshu-pack-flow` 1 + `xingshu-store-sqlite` 5）。
 - **跨盘纯英文迁移与丢弃缓存重建（E01 / E02 / E04 / E05）**：已将源码与 `Cargo.lock` 复制到 `D:\temp\xingshu_e01_mig`（不含 `target/`），从子目录 `crates\xingshu-cli` 执行 `pwsh -File ../../scripts/check.ps1` 全部离线通过，7 组 M0 回放摘要逐位一致。
 - **E18 解耦复验**：仅编译测试 `xingshu-core` + `xingshu-cli`（18/18 通过），完全不依赖农田、工厂、经济或自主角色包。
 - **M7 Benchmark-001（Release 单机核心单步基准，非联网承载承诺）**：
