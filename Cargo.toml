@@ -6,6 +6,7 @@ members = [
     "crates/xingshu-pack-farm",
     "crates/xingshu-agent",
     "crates/xingshu-pack-factory",
+    "crates/xingshu-pack-econ",
 ]
 
 [workspace.package]

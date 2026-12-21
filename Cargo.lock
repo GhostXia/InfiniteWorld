@@ -21,6 +21,13 @@ name = "xingshu-core"
 version = "0.1.0"
 
 [[package]]
+name = "xingshu-pack-econ"
+version = "0.1.0"
+dependencies = [
+ "xingshu-core",
+]
+
+[[package]]
 name = "xingshu-pack-factory"
 version = "0.1.0"
 dependencies = [
