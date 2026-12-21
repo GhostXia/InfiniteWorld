@@ -1,0 +1,11 @@
+[package]
+name = "xingshu-store-sqlite"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+xingshu-core = { path = "../xingshu-core" }
+rusqlite = { version = "0.32", features = ["bundled"] }

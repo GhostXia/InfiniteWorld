@@ -1,8 +1,8 @@
 # 星枢开发进度
 
-**当前已完成 M0–M9 全部首版模块化基线与本地离线验证（全部本地提交，未推送）。**
+**当前已完成 M0–M9 全部首版模块化基线，以及独立 SQLite 持久化适配器 `xingshu-store-sqlite`（全部本地提交，未推送）。**
 
-本阶段交付为**单机、单进程、无图形界面、零外部依赖**的 Rust 核心与解耦玩法规则包。尚未接入正式 SQLite 多表事务后端、网络传输服务、真实 LLM 推理端或官方图形客户端；相关未测项已在下表如实标明。
+本阶段交付为单机、单进程、无图形界面的 Rust 核心、解耦玩法规则包及 SQLite 原子持久化适配器。尚未接入网络传输服务、真实 LLM 推理端或官方图形客户端；相关未测项已在下表如实标明。
 
 ## 接手顺序
 
@@ -16,7 +16,7 @@
 - **Rust 工具链**：`rustc 1.100.1 (20ddd0171 2026-11-25)` / `cargo 1.100.1 (3acc79c0c 2026-11-05)`（自 `1.96.0` 显式升级并完成全部回放摘要一致性复验）。
 - **已实测平台**：`x86_64-pc-windows-gnu`（Linux 尚未实测，暂不宣称支持）。
 - **工作区配置**：[Cargo.toml](Cargo.toml) 声明 `edition = "2024"`、`rust-version = "1.100.1"`，Release 启用 `lto = "thin"`、`codegen-units = 1`；已提交 [Cargo.lock](Cargo.lock)；[.gitignore](.gitignore) 忽略 `/target/`。
-- **依赖策略**：全部 6 个 crate 均仅依赖 Rust 标准库（与工作区内的 `xingshu-core`），备齐工具链后完全离线可构建与测试（E05）。本机已确认 `PATH` 存在 `gcc.exe`，后续接入 SQLite（`rusqlite` bundled）条件已具备。
+- **依赖策略**：`xingshu-core`、`xingshu-cli`、各玩法包与自主角色运行时保持零外部依赖；独立持久化适配器 [crates/xingshu-store-sqlite](crates/xingshu-store-sqlite/Cargo.toml) 引入 `rusqlite = "0.32"`（`bundled`），已锁定 [Cargo.lock](Cargo.lock) 并验证 `--offline` 离线构建与测试通过（E05）。
 
 ## 模块划分（M0–M9）
 
@@ -28,6 +28,7 @@
 | [crates/xingshu-agent](crates/xingshu-agent/Cargo.toml) | M4 | 独立自主角色运行时：仅通过 M1 公开协议 `observe`/`subscribe`/`act` 交互，含可替换 `DecisionPolicy` 与零依赖 `UtilityPolicy` | 2 个集成测试（1+10 NPC 离线推进、12 人全自主港口） |
 | [crates/xingshu-pack-factory](crates/xingshu-pack-factory/Cargo.toml) | M5 | 独立区域与工厂规则包：区域容量隔离、双端中继原子扣费、矿脉守恒、最大余额法比例分配（`137`、`5:3:2` → `69/41/27`）、断供备用线切换 | 4 个集成测试（R47/R48/R50/R51） |
 | [crates/xingshu-pack-econ](crates/xingshu-pack-econ/Cargo.toml) | M6 | 独立经济与组织规则包：快照权重投票与撤权/覆盖、多签去重与日限额防拆单、双案防超支冻结、解散先清债再分配 | 4 个集成测试（R15/R17/R18/R78） |
+| [crates/xingshu-store-sqlite](crates/xingshu-store-sqlite/Cargo.toml) | 持久化 | 独立 SQLite 适配器（`rusqlite` bundled）：WAL + FULL、`BEGIN IMMEDIATE` 单事务原子提交事件/回执/outbox、`PRAGMA integrity_check` 与版本拒载、多世界/分支隔离、迁移前备份校验 | 3 个集成测试（E11–E14） |
 
 **文档与脚本**：
 - [docs/protocol-0.1-guide.md](docs/protocol-0.1-guide.md)：M8 公开协议 0.1 开发者指南与最小接入示例。
@@ -46,7 +47,7 @@ cargo run --release --offline --bin xingshu -- bench
 ```
 
 - **格式与静态检查**：`cargo fmt` 与 `clippy -D warnings` 全部通过（**零警告**）。
-- **测试总计**：**33/33 通过**（`xingshu-core` 17 + `xingshu-cli` 1 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4）。
+- **测试总计**：**36/36 通过**（`xingshu-core` 17 + `xingshu-cli` 1 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-store-sqlite` 3）。
 - **E18 解耦复验**：仅编译测试 `xingshu-core` + `xingshu-cli`（18/18 通过），完全不依赖农田、工厂、经济或自主角色包。
 - **M7 Benchmark-001（Release 单机核心单步基准，非联网承载承诺）**：
   - `10` actors / `10` events：`0.094 ms`
@@ -64,7 +65,7 @@ cargo run --release --offline --bin xingshu -- bench
 | 通过 | E08 | D1 重复运行摘要逐位一致（且跨 Rust `1.96.0` → `1.100.1` 一致） |
 | 通过 | E09 | 交换入队顺序后裁决、事件流与摘要完全一致 |
 | 通过（内存） | E10 | 顺序重试去重、同号异参 `Conflict`、控制代号校验；跨进程并发与 SQLite 持久化待复验 |
-| 通过（M3 单记录） | E11, E13 | 原子文件写入/恢复一致，损坏或不兼容存档报错且不改原件；多表崩溃注入待 SQLite 后端接入 |
+| 通过（SQLite & M3） | E11, E13 | `xingshu-store-sqlite` 单事务提交事件/回执/outbox、`PRAGMA integrity_check` 与版本不兼容拒载且不改原件 |
 | 通过（M1/M3 内存） | E15 | `reveal_tick` 过滤与他人事实隔离，乱序 `reveal_tick` 不漏投 |
 | 通过 | E16 | 守恒校验、`reserved <= owned`、冻结份额不可重复支用 |
 | 通过（M0 & M9） | E18 | `xingshu-core` + `xingshu-cli` 脱离所有玩法包独立编译运行，`m9_standalone` 闭环通过 |
@@ -78,7 +79,7 @@ cargo run --release --offline --bin xingshu -- bench
 | 通过（M1 内存） | E29 | 快照后插入不漏、错配游标返回 `resync_required`、撤权后旧流失效 |
 | 待下一次接手验证 | E19 | 已更新本交接文档，待独立接手核对 |
 | 未测 | E01–E04 | 尚未执行“构建中途暂停→迁至含中文和空格目录/跨盘→丢弃缓存重建→干净环境复验” |
-| 未测 | E12, E14 | 正式 SQLite 跨版本旧档迁移路径与多世界持久化隔离待接入 SQLite 后验证 |
+| 通过（基础） | E12, E14 | 验证可恢复备份校验与多世界/分支隔离；正式旧版本→新版本 Schema 迁移脚本待首次升版时补充 |
 | 未测 | E17 | 现实时间回拨/休眠追赶策略尚未接入 |
 | 未测 | E22, E27, E30–E32 | D2–D4 跨环境/Linux、规则版本升级、多实例接管、内容包动态加载与级联熔断尚未实现 |
 

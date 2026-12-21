@@ -7,6 +7,7 @@ members = [
     "crates/xingshu-agent",
     "crates/xingshu-pack-factory",
     "crates/xingshu-pack-econ",
+    "crates/xingshu-store-sqlite",
 ]
 
 [workspace.package]
