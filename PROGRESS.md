@@ -22,7 +22,7 @@
 
 | Crate | 里程碑 | 职责 | 关键验收 |
 |---|---|---|---|
-| [crates/xingshu-core](crates/xingshu-core/Cargo.toml) | M0 / M1 / M2 / M9 | 纯底座核心：标识、时钟、隔离 RNG、SHA-256 摘要、守恒账本、同刻序、`World` 状态机（含 `replay` 确定性重建）、协议 0.1 四类调用（含 `(reveal_tick, event_seq)` 不透明游标）、差分轨迹与不变量检查 | 17 个集成测试（`m0_acceptance`、`m1_protocol`、`m2_contracts`、`m9_standalone`） |
+| [crates/xingshu-core](crates/xingshu-core/Cargo.toml) | M0 / M1 / M2 / M9 / E27 | 纯底座核心：标识、时钟、隔离 RNG、SHA-256 摘要、守恒账本、同刻序、`World` 状态机（含 `replay` 确定性重建）、协议 0.1 四类调用（含 `(reveal_tick, event_seq)` 不透明游标）、差分轨迹、不变量检查、规则生效点与在途义务版本固定（`rules.rs`） | 18 个集成测试（`m0_acceptance`、`m1_protocol`、`m2_contracts`、`m9_standalone`、`e27_rules`） |
 | [crates/xingshu-cli](crates/xingshu-cli/Cargo.toml) | M0 / M1 / M2 / M7 | 无界面运行入口 `xingshu`（子命令：`empty`、`run-m0`、`replay-check`、`m1-demo`、`m2-diff`、`bench`、`check-path`），不依赖任何玩法包 | 1 个路径越界单元测试（E21） |
 | [crates/xingshu-pack-farm](crates/xingshu-pack-farm/Cargo.toml) | M3 | 独立农田规则包：生长时间线、参考逐分钟对照、同刻冲突、世代号防旧定时器、修复窗口与终拒、版本化原子文件快照持久化 | 5 个集成测试（含 5,748 组有序同刻对） |
 | [crates/xingshu-agent](crates/xingshu-agent/Cargo.toml) | M4 | 独立自主角色运行时：仅通过 M1 公开协议 `observe`/`subscribe`/`act` 交互，含可替换 `DecisionPolicy` 与零依赖 `UtilityPolicy` | 2 个集成测试（1+10 NPC 离线推进、12 人全自主港口） |
@@ -47,7 +47,8 @@ cargo run --release --offline --bin xingshu -- bench
 ```
 
 - **格式与静态检查**：`cargo fmt` 与 `clippy -D warnings` 全部通过（**零警告**）。
-- **测试总计**：**37/37 通过**（`xingshu-core` 17 + `xingshu-cli` 1 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-store-sqlite` 4）。
+- **测试总计**：**38/38 通过**（`xingshu-core` 18 + `xingshu-cli` 1 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-store-sqlite` 4）。
+- **跨盘纯英文迁移与丢弃缓存重建（E01 / E02 / E04 / E05）**：已将源码与 `Cargo.lock` 复制到 `D:\temp\xingshu_e01_mig`（不含 `target/`），从子目录 `crates\xingshu-cli` 执行 `pwsh -File ../../scripts/check.ps1` 全部离线通过，7 组 M0 回放摘要逐位一致。
 - **E18 解耦复验**：仅编译测试 `xingshu-core` + `xingshu-cli`（18/18 通过），完全不依赖农田、工厂、经济或自主角色包。
 - **M7 Benchmark-001（Release 单机核心单步基准，非联网承载承诺）**：
   - `10` actors / `10` events：`0.094 ms`
@@ -78,7 +79,8 @@ cargo run --release --offline --bin xingshu -- bench
 | 通过（M1） | E28 | `PublicAction` 与 `describe` 不暴露 `mint`/改钟/读档/全知查询/代码执行 |
 | 通过（M1 内存） | E29 | 快照后插入不漏、错配游标返回 `resync_required`、撤权后旧流失效 |
 | 待下一次接手验证 | E19 | 已更新本交接文档，待独立接手核对 |
-| 未测 | E01–E04 | 尚未执行纯英文目录迁移与丢弃缓存重建复验（按用户决策已取消非英文目录兼容要求） |
+| 通过（纯英文/跨盘） | E01, E02, E04 | 已在无 `target/` 缓存下跨盘迁移至 `D:\temp\xingshu_e01_mig` 并离线通过全部 38 项测试与 7 组回放（按用户决策不做非英文目录支持） |
+| 通过（E27） | E27 | `rules.rs` 与 `e27_rules.rs` 验证规则生效点与在途义务锁定旧版本 |
 | 通过（基础） | E12, E14 | 验证可恢复备份校验与多世界/分支隔离；正式旧版本→新版本 Schema 迁移脚本待首次升版时补充 |
 | 未测 | E17 | 现实时间回拨/休眠追赶策略尚未接入 |
 | 未测 | E22, E27, E30–E32 | D2–D4 跨环境/Linux、规则版本升级、多实例接管、内容包动态加载与级联熔断尚未实现 |

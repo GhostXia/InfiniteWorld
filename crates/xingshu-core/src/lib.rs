@@ -14,6 +14,7 @@ pub mod id;
 pub mod protocol;
 pub mod resource;
 pub mod rng;
+pub mod rules;
 pub mod world;
 
 pub use clock::{RevealTick, WallTimeMs, WorldTick};
@@ -34,4 +35,5 @@ pub use resource::{
     AccountBalance, LedgerEntry, LedgerReason, MutationMeta, ResourceLedger, ResourceTotals,
 };
 pub use rng::DeterministicRng;
+pub use rules::{InFlightObligation, RuleSchedule, RuleVersionEntry};
 pub use world::{EntityRecord, World, WorldConfig};
