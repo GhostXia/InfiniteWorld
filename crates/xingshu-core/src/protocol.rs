@@ -18,7 +18,8 @@ use crate::world::{EntityRecord, World};
 /// Independently versioned public protocol identifier (v1.5 §26.1).
 pub const PROTOCOL_VERSION: &str = "0.1";
 
-/// Maximum events returned by a single `subscribe` poll to bound fan-out (E29).
+/// Default recommended batch size for resource-constrained hosts.
+/// Callers needing larger batches (e.g. high-end servers) may use `subscribe_with_limit`.
 pub const MAX_SUBSCRIBE_BATCH: usize = 64;
 
 /// Authenticated caller context bound to a single actor and control token generation.
@@ -335,20 +336,37 @@ pub fn act(
     Ok(receipt)
 }
 
-/// Call 4: `Subscribe` — fetch visible events strictly after an opaque cursor.
-/// Re-checks live authorization on every call (revocation halts old streams) and
-/// rejects mismatched/tampered cursors with `resync_required` (E29).
+/// Call 4: `Subscribe` — fetch visible events strictly after an opaque cursor using
+/// the default `MAX_SUBSCRIBE_BATCH` cap.
 pub fn subscribe(
     world: &World,
     auth: &AuthContext,
     cursor: &OpaqueCursor,
     limit: usize,
 ) -> Result<SubscribeBatch, ProtocolError> {
-    check_auth(world, auth)?;
     if limit == 0 || limit > MAX_SUBSCRIBE_BATCH {
         return Err(ProtocolError::new(
             ProtocolErrorCode::InvalidInput,
             format!("limit must be within 1..={MAX_SUBSCRIBE_BATCH}"),
+        ));
+    }
+    subscribe_with_limit(world, auth, cursor, Some(limit))
+}
+
+/// Configurable `Subscribe` variant allowing high-end hosts to pass larger limits
+/// or `None` (no hardcoded kernel batch ceiling). Still enforces live auth, cursor
+/// binding, and `reveal_tick` visibility (E15, E29).
+pub fn subscribe_with_limit(
+    world: &World,
+    auth: &AuthContext,
+    cursor: &OpaqueCursor,
+    limit: Option<usize>,
+) -> Result<SubscribeBatch, ProtocolError> {
+    check_auth(world, auth)?;
+    if matches!(limit, Some(0)) {
+        return Err(ProtocolError::new(
+            ProtocolErrorCode::InvalidInput,
+            "limit must be >= 1 when specified",
         ));
     }
     if !cursor.verify_for(auth) {
@@ -368,8 +386,14 @@ pub fn subscribe(
         .cloned()
         .collect();
     matching.sort_by_key(|e| (e.reveal_tick.0, e.event_seq.0));
-    let has_more = matching.len() > limit;
-    matching.truncate(limit);
+    let has_more = match limit {
+        Some(lim) => {
+            let more = matching.len() > lim;
+            matching.truncate(lim);
+            more
+        }
+        None => false,
+    };
     let (next_reveal, next_seq) = matching
         .last()
         .map_or(cursor_pos, |e| (e.reveal_tick.0, e.event_seq.0));

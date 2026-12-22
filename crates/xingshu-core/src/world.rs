@@ -40,13 +40,16 @@ struct QueuedCommand {
     command: Command,
 }
 
-/// Minimal entity record stored in the base core.
+/// Minimal entity record stored in the base core with mod attribute extension slot
+/// and soft-delete timestamp (preserving history for fulfillment & disputes).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntityRecord {
     pub id: EntityId,
     pub owner: ActorId,
     pub tag: String,
     pub created_tick: WorldTick,
+    pub removed_tick: Option<WorldTick>,
+    pub attributes: BTreeMap<String, String>,
 }
 
 /// Authoritative single-process in-memory world state (M0).
@@ -115,6 +118,37 @@ impl World {
     /// Read-only derived random sample that never mutates authoritative RNG state (E24).
     pub fn preview_random(&self, domain_tag: u64, key: u64) -> u64 {
         self.rng.peek_derived(domain_tag, key)
+    }
+
+    /// Set a mod-defined attribute on an existing entity (deterministic, included in digest).
+    pub fn set_entity_attr(
+        &mut self,
+        entity_id: EntityId,
+        key: impl Into<String>,
+        value: impl Into<String>,
+    ) -> Result<(), CoreError> {
+        let rec = self.entities.get_mut(&entity_id).ok_or_else(|| {
+            CoreError::new(
+                ErrorCode::UnknownEntity,
+                format!("entity {} not found", entity_id),
+            )
+        })?;
+        rec.attributes.insert(key.into(), value.into());
+        Ok(())
+    }
+
+    /// Soft-remove an entity while keeping its record for history/dispute resolution.
+    pub fn soft_remove_entity(&mut self, entity_id: EntityId) -> Result<(), CoreError> {
+        let rec = self.entities.get_mut(&entity_id).ok_or_else(|| {
+            CoreError::new(
+                ErrorCode::UnknownEntity,
+                format!("entity {} not found", entity_id),
+            )
+        })?;
+        if rec.removed_tick.is_none() {
+            rec.removed_tick = Some(self.now);
+        }
+        Ok(())
     }
 
     /// Check whether `(actor, token)` is currently authorized on this world.
@@ -451,6 +485,8 @@ impl World {
                             owner: cmd.actor_id,
                             tag: tag.clone(),
                             created_tick: tick,
+                            removed_tick: None,
+                            attributes: BTreeMap::new(),
                         },
                     );
                     Ok((
@@ -531,6 +567,15 @@ impl World {
             h.update_u64(rec.owner.0);
             h.update_str(&rec.tag);
             h.update_u64(rec.created_tick.0);
+            h.update_bool(rec.removed_tick.is_some());
+            if let Some(rt) = rec.removed_tick {
+                h.update_u64(rt.0);
+            }
+            h.update_u64(rec.attributes.len() as u64);
+            for (ak, av) in &rec.attributes {
+                h.update_str(ak);
+                h.update_str(av);
+            }
         }
 
         h.update_u64(self.control_tokens.len() as u64);
@@ -563,7 +608,7 @@ impl World {
             h.update_u64(r.event_seq.0);
             h.update_u64(r.decided_tick.0);
             h.update_str(&r.payload_hash);
-            h.update_str(&format!("{:?}", r.status));
+            r.status.hash_into(&mut h);
         }
 
         self.ledger.hash_into(&mut h);

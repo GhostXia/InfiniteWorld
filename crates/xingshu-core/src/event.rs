@@ -131,6 +131,24 @@ pub enum ReceiptStatus {
     Denied(ErrorCode),
 }
 
+impl ReceiptStatus {
+    /// Stable canonical encoding independent of Rust `Debug` formatting.
+    pub fn hash_into(&self, hasher: &mut CanonicalHasher) {
+        match self {
+            ReceiptStatus::Applied => hasher.update_bytes(&[1]),
+            ReceiptStatus::Conflict => hasher.update_bytes(&[2]),
+            ReceiptStatus::Rejected(code) => {
+                hasher.update_bytes(&[3]);
+                hasher.update_str(code.as_str());
+            }
+            ReceiptStatus::Denied(code) => {
+                hasher.update_bytes(&[4]);
+                hasher.update_str(code.as_str());
+            }
+        }
+    }
+}
+
 /// Durable-style receipt returned and cached per RequestKey.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Receipt {
