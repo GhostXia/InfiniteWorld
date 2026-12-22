@@ -150,3 +150,29 @@ fn deny_all_policy_blocks_describe_and_actions() {
         ApiErrorCode::ForbiddenByPolicy
     );
 }
+
+#[test]
+fn owner_can_configure_unlimited_subscribe_batch() {
+    let (w, auth, gold, _) = setup_world();
+    let mut policy = ApiExposurePolicy::readonly_ui();
+    let gw_default = ApiGateway::new(policy.clone());
+    let view = gw_default.observe_ui(&w, &auth, &[gold]).unwrap();
+
+    // Default cap (64) rejects limit 128.
+    assert_eq!(
+        gw_default
+            .subscribe_ui(&w, &auth, &view.cursor, 128)
+            .unwrap_err()
+            .code,
+        ApiErrorCode::ForbiddenByPolicy
+    );
+
+    // Owner opting out of the cap (`None`) allows large batches via `subscribe_with_limit`.
+    policy.max_subscribe_batch = None;
+    let gw_unlimited = ApiGateway::new(policy);
+    assert!(
+        gw_unlimited
+            .subscribe_ui(&w, &auth, &view.cursor, 128)
+            .is_ok()
+    );
+}

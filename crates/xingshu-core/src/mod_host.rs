@@ -9,7 +9,8 @@ use std::collections::BTreeMap;
 use crate::clock::WorldTick;
 use crate::command::Command;
 use crate::error::{CoreError, ErrorCode};
-use crate::event::BusinessEvent;
+use crate::event::{BusinessEvent, Receipt, ReceiptStatus};
+use crate::id::EventSeq;
 use crate::pack::{PackManifest, validate_and_order_packs};
 use crate::world::World;
 
@@ -107,6 +108,39 @@ impl ModHost {
             }
         }
         Ok(())
+    }
+
+    /// Enqueue a command only after all finalized mods' `before_action` hooks allow it.
+    /// Keeps `World::enqueue` backward-compatible for modless worlds.
+    pub fn enqueue_checked(&self, world: &mut World, cmd: Command) -> Result<u64, Receipt> {
+        if let Err(err) = self.check_before_action(&cmd, world) {
+            return Err(Receipt {
+                request_id: cmd.request_id,
+                actor_id: cmd.actor_id,
+                event_seq: EventSeq(0),
+                decided_tick: world.now(),
+                payload_hash: cmd.payload.canonical_hash(),
+                status: ReceiptStatus::Denied(err.code),
+                message: err.message,
+            });
+        }
+        world.enqueue(cmd)
+    }
+
+    /// Submit an immediate command through `before_action` veto hooks before execution.
+    pub fn submit_immediate_checked(&self, world: &mut World, cmd: Command) -> Receipt {
+        if let Err(err) = self.check_before_action(&cmd, world) {
+            return Receipt {
+                request_id: cmd.request_id,
+                actor_id: cmd.actor_id,
+                event_seq: EventSeq(0),
+                decided_tick: world.now(),
+                payload_hash: cmd.payload.canonical_hash(),
+                status: ReceiptStatus::Denied(err.code),
+                message: err.message,
+            };
+        }
+        world.submit_immediate(cmd)
     }
 
     /// Run all finalized mods' `before_action` veto hooks in deterministic load order.

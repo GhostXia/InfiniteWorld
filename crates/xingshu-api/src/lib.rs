@@ -17,9 +17,9 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use xingshu_core::{
-    AccountBalance, AuthContext, BusinessEvent, EntityRecord, OpaqueCursor, PROTOCOL_VERSION,
-    ProtocolError, PublicAction, Receipt, RequestId, ResourceId, World, WorldTick, act, describe,
-    observe, subscribe,
+    AccountBalance, AuthContext, BusinessEvent, EntityRecord, MAX_SUBSCRIBE_BATCH, OpaqueCursor,
+    PROTOCOL_VERSION, ProtocolError, PublicAction, Receipt, RequestId, ResourceId, World,
+    WorldTick, act, describe, observe, subscribe_with_limit,
 };
 
 /// API gateway error codes.
@@ -84,6 +84,8 @@ pub struct ApiExposurePolicy {
     pub allowed_actions: BTreeSet<String>,
     /// Optional resource allowlist for custom UI reads (`None` = no extra filter).
     pub visible_resources: Option<BTreeSet<ResourceId>>,
+    /// Owner-configurable `subscribe` batch size cap (`None` = unlimited for high-end hosts).
+    pub max_subscribe_batch: Option<usize>,
 }
 
 impl ApiExposurePolicy {
@@ -97,6 +99,7 @@ impl ApiExposurePolicy {
             allow_subscribe: true,
             allowed_actions: BTreeSet::new(),
             visible_resources: None,
+            max_subscribe_batch: Some(MAX_SUBSCRIBE_BATCH),
         }
     }
 
@@ -124,6 +127,7 @@ impl ApiExposurePolicy {
             allow_subscribe: true,
             allowed_actions,
             visible_resources: None,
+            max_subscribe_batch: Some(MAX_SUBSCRIBE_BATCH),
         }
     }
 
@@ -137,6 +141,7 @@ impl ApiExposurePolicy {
             allow_subscribe: false,
             allowed_actions: BTreeSet::new(),
             visible_resources: Some(BTreeSet::new()),
+            max_subscribe_batch: Some(0),
         }
     }
 
@@ -357,7 +362,14 @@ impl ApiGateway {
         if !self.policy.allow_subscribe || !self.policy.allow_observe_events {
             return Err(ApiError::policy("subscribe endpoint disabled by policy"));
         }
-        let batch = subscribe(world, auth, cursor, limit)?;
+        if let Some(cap) = self.policy.max_subscribe_batch
+            && limit > cap
+        {
+            return Err(ApiError::policy(format!(
+                "subscribe limit {limit} exceeds server policy cap {cap}"
+            )));
+        }
+        let batch = subscribe_with_limit(world, auth, cursor, Some(limit))?;
         Ok((batch.events, batch.next_cursor, batch.has_more))
     }
 

@@ -2,6 +2,12 @@
 //!
 //! Prevents stacking bugs when multiple Mods modify the same merchant (e.g. two `-50%`
 //! discounts turning prices to `0` or negative). Uses pure integer math (zero floats).
+//!
+//! Note: For new Mods needing traceable `source`, `expire_tick`, or `AddBps`, prefer
+//! [`xingshu_core::ModifierSet`]. Use [`to_core_modifier_set`] to bridge legacy
+//! [`PriceModifier`] lists into the core stack without rewriting existing callers.
+
+use xingshu_core::{Modifier, ModifierOp, ModifierSet};
 
 /// Single deterministic modifier contributed by a Mod.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,6 +22,25 @@ pub enum ModifierKind {
 pub struct PriceModifier {
     pub mod_id: String,
     pub kind: ModifierKind,
+}
+
+/// Convert a slice of demo [`PriceModifier`] entries into the canonical [`xingshu_core::ModifierSet`].
+pub fn to_core_modifier_set(modifiers: &[PriceModifier]) -> ModifierSet {
+    let mut set = ModifierSet::new();
+    for (idx, m) in modifiers.iter().enumerate() {
+        let op = match m.kind {
+            ModifierKind::AddFlat(d) => ModifierOp::AddFlat(d),
+            ModifierKind::MulBps(bps) => ModifierOp::MulBps(bps.min(i64::MAX as u64) as i64),
+        };
+        set.insert(Modifier::new(
+            &m.mod_id,
+            format!("price_{idx}"),
+            op,
+            0,
+            None,
+        ));
+    }
+    set
 }
 
 /// Evaluate `base_price` deterministically across all registered modifiers:

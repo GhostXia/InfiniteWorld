@@ -218,6 +218,27 @@ impl World {
         Ok(())
     }
 
+    /// Detach all active direct children pointing to `parent_id`, returning the count detached.
+    pub fn detach_children(&mut self, parent_id: EntityId) -> usize {
+        let mut count = 0;
+        for rec in self.entities.values_mut() {
+            if rec.removed_tick.is_none() && rec.parent_id == Some(parent_id) {
+                rec.parent_id = None;
+                count += 1;
+            }
+        }
+        count
+    }
+
+    /// Soft-remove an entity, detach active direct children, and clear its task reservations.
+    /// Returns the number of detached child entities plus released reservation holders.
+    pub fn remove_entity_with_cleanup(&mut self, entity_id: EntityId) -> Result<usize, CoreError> {
+        self.soft_remove_entity(entity_id)?;
+        let detached = self.detach_children(entity_id);
+        let released = self.tasks.release_entity_reservations(entity_id);
+        Ok(detached + released)
+    }
+
     /// Assign or clear an active entity's parent scope while rejecting self-parenting and cycles.
     pub fn set_entity_parent(
         &mut self,
@@ -792,10 +813,9 @@ impl World {
         self.receipts.insert(key, receipt);
     }
 
-    /// Compute canonical SHA-256 digest of authoritative world state.
-    /// Excludes wall timestamps, host names, paths, logs, and caches (E23).
-    pub fn state_digest(&self) -> String {
-        let mut h = CanonicalHasher::new();
+    /// Stream canonical world state into an existing hasher so hosts can compose
+    /// external primitives (`SpatialGrid`, `FogMemory`, `ModifierSet`) into one SyncHash.
+    pub fn hash_into(&self, h: &mut CanonicalHasher) {
         h.update_str(&self.config.world_id.0);
         h.update_str(&self.config.branch_id.0);
         h.update_str(&self.config.core_version);
@@ -861,11 +881,30 @@ impl World {
             h.update_u64(r.event_seq.0);
             h.update_u64(r.decided_tick.0);
             h.update_str(&r.payload_hash);
-            r.status.hash_into(&mut h);
+            r.status.hash_into(h);
         }
 
-        self.ledger.hash_into(&mut h);
-        self.tasks.hash_into(&mut h);
+        self.ledger.hash_into(h);
+        self.tasks.hash_into(h);
+    }
+
+    /// Compute canonical SHA-256 digest of authoritative world state.
+    /// Excludes wall timestamps, host names, paths, logs, and caches (E23).
+    pub fn state_digest(&self) -> String {
+        let mut h = CanonicalHasher::new();
+        self.hash_into(&mut h);
+        h.finalize_hex()
+    }
+
+    /// Compute a composite SHA-256 digest combining core `World` state with external
+    /// deterministic extensions (e.g. `SpatialGrid`, `FogMemory`, `ModifierSet`).
+    pub fn composite_state_digest(
+        &self,
+        mut write_extensions: impl FnMut(&mut CanonicalHasher),
+    ) -> String {
+        let mut h = CanonicalHasher::new();
+        self.hash_into(&mut h);
+        write_extensions(&mut h);
         h.finalize_hex()
     }
 

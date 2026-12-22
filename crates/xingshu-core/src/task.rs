@@ -77,6 +77,8 @@ impl TaskBoard {
     }
 
     /// Create a new task with a caller/Mod-chosen per-entity holder capacity.
+    /// `max_holders == 0` explicitly forbids reserving a target entity (aligns with
+    /// `MapConstraints::max_entities_per_node = Some(0)`).
     pub fn create_with_capacity(
         &mut self,
         actor: ActorId,
@@ -84,16 +86,25 @@ impl TaskBoard {
         kind: impl Into<String>,
         max_holders: usize,
     ) -> Result<u64, CoreError> {
-        let cap = max_holders.max(1);
-        if let Some(eid) = target
-            && let Some(set) = self.reservations.get(&eid)
-            && !set.contains(&actor)
-            && set.len() >= cap
-        {
-            return Err(CoreError::new(
-                ErrorCode::InsufficientAvailable,
-                format!("entity {} reached reservation capacity {cap}", eid.0),
-            ));
+        if let Some(eid) = target {
+            if max_holders == 0 {
+                return Err(CoreError::new(
+                    ErrorCode::InsufficientAvailable,
+                    format!("entity {} reservation capacity is 0", eid.0),
+                ));
+            }
+            if let Some(set) = self.reservations.get(&eid)
+                && !set.contains(&actor)
+                && set.len() >= max_holders
+            {
+                return Err(CoreError::new(
+                    ErrorCode::InsufficientAvailable,
+                    format!(
+                        "entity {} reached reservation capacity {max_holders}",
+                        eid.0
+                    ),
+                ));
+            }
         }
         let id = self.next_id;
         self.next_id += 1;
@@ -111,6 +122,13 @@ impl TaskBoard {
             },
         );
         Ok(id)
+    }
+
+    /// Release all reservations held on `entity`, returning the number of holders cleared.
+    pub fn release_entity_reservations(&mut self, entity: EntityId) -> usize {
+        self.reservations
+            .remove(&entity)
+            .map_or(0, |holders| holders.len())
     }
 
     pub fn start(&mut self, task_id: u64, actor: ActorId) -> Result<(), CoreError> {

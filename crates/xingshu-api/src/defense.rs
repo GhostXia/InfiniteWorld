@@ -123,10 +123,12 @@ pub struct DefenseGuard {
 }
 
 impl DefenseGuard {
+    /// Create a defense guard. Passing `max_requests_per_tick == 0` cleanly blocks all
+    /// requests (lockdown) rather than silently clamping to `1`.
     pub fn new(required_pow_bits: u32, max_requests_per_tick: u32) -> Self {
         Self {
             required_pow_bits,
-            max_requests_per_tick: max_requests_per_tick.max(1),
+            max_requests_per_tick,
             keys: BTreeMap::new(),
             seen_nonces: BTreeSet::new(),
             window_counts: BTreeMap::new(),
