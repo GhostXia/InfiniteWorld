@@ -144,6 +144,11 @@ cargo run --release --offline --bin xingshu -- bench
 13. **借鉴 RTS（锁步同步）的薄内核原语与反 APM 碾压原则**：
     - 内核补齐纯整数空间分桶 `SpatialGrid`（`div_euclid` 处理负坐标、确定性 AABB / Chebyshev / Manhattan 邻域查询）与三态战争迷雾 `FogMemory`（`Unexplored` / `Visible` / `ExploredStale` 陈旧记忆快照）；
     - 寻路/流场/避障/战斗/建造队列等留在独立 Mod，并由可选契约控制指令冷却/每刻预算，避免纯代码 AI 对手动 UI 玩家形成 APM 碾压。
+14. **分层兼容策略与“版本转义 Mod”候选方案（待审计 Agent 决断）**：
+    - **问题反思**：在 `0.x` 阶段全局追求“最大化向后兼容 + 最大化扩展性”容易提前产生双入口债（如 `TimeBridge::new` vs `try_new`、`World::enqueue` vs `ModHost::enqueue_checked`、`xingshu-mod-demo::modifier` vs `xingshu-core::ModifierSet`、`state_digest` vs `composite_state_digest`），并稀释内核正确性边界。
+    - **分层方向**：内核公理与内部 API（`0.x`）倾向单一权威入口、敢于删旧留新；公开协议与正式存档依靠显式版本号 + 可验证迁移（E12 / E13）；玩法与基建策略保持高扩展、可插拔。
+    - **候选方案——新旧版本转义 Mod（Version Bridge / Adapter Mod）**：参考 Minecraft 生态的 ViaVersion 等外置桥接思路，内核保持单一干净版本不背历史包袱，确有旧 Mod/旧脚本/旧协议兼容需求的服主按需挂载**可选转义 Mod**完成字段、动作与参数映射。
+    - **待决事项**：交由后续独立**审计 Agent** 结合当前双入口清单与实际演进成本，决断是收敛删旧、保留兼容层，还是立项“新旧版本转义 Mod”外壳（硬约束：任何转义层均不得绕过守恒、权限、确定性与 `reveal_tick` 底线）。
 
 ## 后续建议（待明确指令后推进）
 
