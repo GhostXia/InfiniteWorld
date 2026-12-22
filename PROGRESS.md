@@ -37,6 +37,7 @@
 | [crates/xingshu-mcp](crates/xingshu-mcp/Cargo.toml) | 外部 MCP 薄壳 | 单向依赖 `xingshu-api` -> `xingshu-core` 的独立工具适配外壳（`tools/list` 按 `ApiExposurePolicy` 动态裁剪，`tools/call` 原样受网关策略与权限约束，不暴露内核特权） | 1 个集成测试 |
 | [crates/xingshu-mod-demo](crates/xingshu-mod-demo/Cargo.toml) | 示例联动 Mod | 零改动内核的 7 类完整示范 Mod（`CreditGuildMod` / `TaxMod` / `SectChatMod` / `DurabilityMod` / `ScriptedRuleMod` / `BallisticsMod` / `StockSplitMod` 拆合股+碎股折现）挂载进 `ModHost` 联动运行 | 4 个端到端集成测试 |
 | [crates/xingshu-pack-market](crates/xingshu-pack-market/Cargo.toml) | 现货/期货市场 | 零改动内核的独立金融市场 Mod：价格-时间优先 CLOB 订单簿（部分成交/撤单）、限幅防插针标记价、保证金 `i128` 盈亏与保险基金穿仓强平瀑布 | 3 个集成测试 |
+| [crates/xingshu-mod-diag](crates/xingshu-mod-diag/Cargo.toml) | 可选体检自检 Mod | 零改动内核、按需挂载的诊断 Mod：复用内核底线不变量检查，扫描墓碑实体占比、未命名空间裸属性键冲突风险、可配置事件增长预警 | 1 个集成测试 |
 
 **文档、UI 预览与脚本**：
 - [ui/index.html](ui/index.html)：零依赖 2D 交互式 UI 预览原型（切换 `Owner`/`Admin`/`Player`、服主策略开关、模拟调用开放/拦截动作、载入真实 `xingshu ui-snapshot` 导出 JSON）。
@@ -57,7 +58,7 @@ cargo run --release --offline --bin xingshu -- bench
 ```
 
 - **格式与静态检查**：`cargo fmt` 与 `clippy -D warnings` 全部通过（**零警告**）。
-- **测试总计**：**70/70 通过**（15 个 crate：`xingshu-core` 24 + `xingshu-cli` 1 + `xingshu-api` 4 + `xingshu-mcp` 1 + `xingshu-mod-demo` 12 + `xingshu-pack-market` 3 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-pack-recipe` 1 + `xingshu-pack-contract` 2 + `xingshu-pack-intel` 1 + `xingshu-pack-flow` 1 + `xingshu-store-sqlite` 5）。
+- **测试总计**：**71/71 通过**（16 个 crate：`xingshu-core` 24 + `xingshu-cli` 1 + `xingshu-api` 4 + `xingshu-mcp` 1 + `xingshu-mod-demo` 12 + `xingshu-pack-market` 3 + `xingshu-mod-diag` 1 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-pack-recipe` 1 + `xingshu-pack-contract` 2 + `xingshu-pack-intel` 1 + `xingshu-pack-flow` 1 + `xingshu-store-sqlite` 5）。
 - **跨盘纯英文迁移与丢弃缓存重建（E01 / E02 / E04 / E05）**：已将源码与 `Cargo.lock` 复制到 `D:\temp\xingshu_e01_mig`（不含 `target/`），从子目录 `crates\xingshu-cli` 执行 `pwsh -File ../../scripts/check.ps1` 全部离线通过，7 组 M0 回放摘要逐位一致。
 - **E18 解耦复验**：仅编译测试 `xingshu-core` + `xingshu-cli`（18/18 通过），完全不依赖农田、工厂、经济或自主角色包。
 - **M7 Benchmark-001（Release 单机核心单步基准，非联网承载承诺）**：
