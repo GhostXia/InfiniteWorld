@@ -355,6 +355,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "xingshu-pack-market"
+version = "0.1.0"
+dependencies = [
+ "xingshu-core",
+]
+
+[[package]]
 name = "xingshu-pack-recipe"
 version = "0.1.0"
 dependencies = [
