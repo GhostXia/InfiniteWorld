@@ -7,9 +7,11 @@
 //! - Emitting group-scoped notifications (`VisibilityTarget::Group`).
 //! - Fixed-point deterministic interest accrual in `on_tick` (zero floating-point drift).
 
+pub mod modifier;
 pub mod stock;
 pub mod suite;
 
+pub use modifier::{ModifierKind, PriceModifier, apply_price_modifiers};
 pub use stock::{ConversionReceipt, StockSplitMod};
 pub use suite::{BallisticsMod, DurabilityMod, ScriptedRuleMod, SectChatMod, TaxMod};
 
@@ -72,6 +74,7 @@ impl ModModule for CreditGuildMod {
             depends_on: vec![],
             exports: vec!["credit_ledger".into()],
             references: vec![],
+            incompatible_with: vec![],
         }
     }
 

@@ -18,6 +18,7 @@ impl ModModule for EventSpyMod {
             depends_on: vec![],
             exports: vec![],
             references: vec![],
+            incompatible_with: vec![],
         }
     }
 

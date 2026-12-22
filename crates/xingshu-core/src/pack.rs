@@ -8,13 +8,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::error::{CoreError, ErrorCode};
 
 /// Declarative metadata for a pluggable rule/content pack.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PackManifest {
     pub id: String,
     pub version: String,
     pub depends_on: Vec<String>,
     pub exports: Vec<String>,
     pub references: Vec<String>,
+    /// Pack IDs that cannot coexist cleanly with this pack (checked symmetrically).
+    pub incompatible_with: Vec<String>,
 }
 
 /// Validate a set of content packs and return a deterministic load order (E31).
@@ -40,8 +42,19 @@ pub fn validate_and_order_packs(packs: &[PackManifest]) -> Result<Vec<String>, C
         }
     }
 
-    // 2. Check missing dependencies and dangling references.
+    // 2. Check missing dependencies, dangling references, and incompatible packs.
     for p in packs {
+        for conflict_id in &p.incompatible_with {
+            if by_id.contains_key(conflict_id.as_str()) {
+                return Err(CoreError::new(
+                    ErrorCode::InvalidInput,
+                    format!(
+                        "pack '{}' is incompatible with active pack '{conflict_id}'",
+                        p.id
+                    ),
+                ));
+            }
+        }
         for dep in &p.depends_on {
             if !by_id.contains_key(dep.as_str()) {
                 return Err(CoreError::new(

@@ -7,6 +7,7 @@ fn pack(id: &str, deps: &[&str], exports: &[&str], refs: &[&str]) -> PackManifes
         depends_on: deps.iter().map(|s| (*s).into()).collect(),
         exports: exports.iter().map(|s| (*s).into()).collect(),
         references: refs.iter().map(|s| (*s).into()).collect(),
+        incompatible_with: vec![],
     }
 }
 

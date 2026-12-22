@@ -23,6 +23,7 @@ impl ModModule for AttrWriterMod {
             depends_on: self.dep.into_iter().map(String::from).collect(),
             exports: self.export.into_iter().map(String::from).collect(),
             references: vec![],
+            incompatible_with: vec![],
         }
     }
 
@@ -44,6 +45,7 @@ impl ModModule for SoftRemoveMod {
             depends_on: vec![],
             exports: vec![],
             references: vec![],
+            incompatible_with: vec![],
         }
     }
 

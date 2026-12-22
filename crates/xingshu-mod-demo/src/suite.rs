@@ -19,6 +19,7 @@ fn simple_manifest(id: &str, deps: &[&str], exports: &[&str]) -> PackManifest {
         depends_on: deps.iter().map(|s| (*s).into()).collect(),
         exports: exports.iter().map(|s| (*s).into()).collect(),
         references: vec![],
+        incompatible_with: vec![],
     }
 }
 

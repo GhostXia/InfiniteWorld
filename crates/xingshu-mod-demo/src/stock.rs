@@ -111,6 +111,7 @@ impl ModModule for StockSplitMod {
             depends_on: vec![],
             exports: vec!["equity_migration".into()],
             references: vec![],
+            incompatible_with: vec![],
         }
     }
 

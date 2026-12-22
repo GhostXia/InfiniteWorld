@@ -18,6 +18,7 @@ impl ModModule for DummyMod {
             depends_on: self.dep.into_iter().map(String::from).collect(),
             exports: vec![],
             references: vec![],
+            incompatible_with: vec![],
         }
     }
 
