@@ -320,6 +320,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "xingshu-mod-map"
+version = "0.1.0"
+dependencies = [
+ "xingshu-core",
+]
+
+[[package]]
 name = "xingshu-pack-contract"
 version = "0.1.0"
 dependencies = [

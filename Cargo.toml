@@ -17,6 +17,7 @@ members = [
     "crates/xingshu-mod-demo",
     "crates/xingshu-pack-market",
     "crates/xingshu-mod-diag",
+    "crates/xingshu-mod-map",
 ]
 
 [workspace.package]
