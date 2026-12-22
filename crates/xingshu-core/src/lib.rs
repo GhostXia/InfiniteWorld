@@ -27,7 +27,9 @@ pub use command::Command;
 pub use contract::{TraceDiff, TraceStep, diff_traces, extract_trace, verify_world_invariants};
 pub use digest::CanonicalHasher;
 pub use error::{CoreError, ErrorCode};
-pub use event::{ActionPayload, BusinessEvent, EventOrderKey, Receipt, ReceiptStatus};
+pub use event::{
+    ActionPayload, BusinessEvent, EventOrderKey, Receipt, ReceiptStatus, VisibilityTarget,
+};
 pub use id::{
     ActorId, BranchId, ControlToken, EntityId, EventSeq, RequestId, RequestKey, ResourceId, WorldId,
 };

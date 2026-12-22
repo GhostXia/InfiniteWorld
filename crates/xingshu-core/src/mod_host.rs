@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 
 use crate::clock::WorldTick;
 use crate::error::{CoreError, ErrorCode};
+use crate::event::BusinessEvent;
 use crate::pack::{PackManifest, validate_and_order_packs};
 use crate::world::World;
 
@@ -15,6 +16,10 @@ use crate::world::World;
 pub trait ModModule {
     fn manifest(&self) -> PackManifest;
     fn on_tick(&mut self, tick: WorldTick, world: &mut World) -> Result<(), CoreError>;
+    /// Optional event hook fired in deterministic load order when an event is dispatched.
+    fn on_event(&mut self, _event: &BusinessEvent, _world: &mut World) -> Result<(), CoreError> {
+        Ok(())
+    }
 }
 
 /// Deterministic mod host driving registered mods in topological dependency order.
@@ -65,6 +70,26 @@ impl ModHost {
         for id in &self.load_order {
             if let Some(m) = self.mods.get_mut(id) {
                 m.on_tick(tick, world)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Dispatch a committed business event to all finalized mods in deterministic order.
+    pub fn dispatch_event(
+        &mut self,
+        event: &BusinessEvent,
+        world: &mut World,
+    ) -> Result<(), CoreError> {
+        if self.load_order.len() != self.mods.len() {
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                "ModHost::finalize() must succeed before dispatch_event()",
+            ));
+        }
+        for id in &self.load_order {
+            if let Some(m) = self.mods.get_mut(id) {
+                m.on_event(event, world)?;
             }
         }
         Ok(())

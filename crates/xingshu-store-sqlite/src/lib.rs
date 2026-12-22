@@ -10,7 +10,7 @@ use std::path::Path;
 use rusqlite::{Connection, TransactionBehavior, params};
 use xingshu_core::{
     ActorId, BranchId, BusinessEvent, CoreError, ErrorCode, EventSeq, Receipt, ReceiptStatus,
-    RequestId, RevealTick, World, WorldId, WorldTick,
+    RequestId, RevealTick, VisibilityTarget, World, WorldId, WorldTick,
 };
 
 pub const STORE_SCHEMA_VERSION: u32 = 1;
@@ -231,11 +231,13 @@ impl SqliteWorldStore {
             .map_err(|e| db_err("prepare load_events", e))?;
         let rows = stmt
             .query_map(params![world_id.0, branch_id.0], |r| {
+                let actor_id = ActorId(r.get::<_, i64>(3)? as u64);
                 Ok(BusinessEvent {
                     event_seq: EventSeq(r.get::<_, i64>(0)? as u64),
                     world_tick: WorldTick(r.get::<_, i64>(1)? as u64),
                     reveal_tick: RevealTick(r.get::<_, i64>(2)? as u64),
-                    actor_id: ActorId(r.get::<_, i64>(3)? as u64),
+                    actor_id,
+                    visibility: VisibilityTarget::Actor(actor_id),
                     request_id: RequestId(r.get(4)?),
                     kind: r.get(5)?,
                     detail: r.get(6)?,

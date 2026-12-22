@@ -65,6 +65,15 @@ pub enum PublicAction {
     CancelTask {
         task_id: u64,
     },
+    TransferEntity {
+        entity_id: EntityId,
+        to: ActorId,
+    },
+    Custom {
+        mod_id: String,
+        op: String,
+        payload: String,
+    },
 }
 
 impl PublicAction {
@@ -99,6 +108,18 @@ impl PublicAction {
                 ActionPayload::SpawnEntity { entity_id, tag }
             }
             PublicAction::CancelTask { task_id } => ActionPayload::CancelTask { task_id },
+            PublicAction::TransferEntity { entity_id, to } => {
+                ActionPayload::TransferEntity { entity_id, to }
+            }
+            PublicAction::Custom {
+                mod_id,
+                op,
+                payload,
+            } => ActionPayload::Custom {
+                mod_id,
+                op,
+                payload,
+            },
         }
     }
 }
@@ -244,7 +265,7 @@ fn check_auth(world: &World, auth: &AuthContext) -> Result<(), ProtocolError> {
 }
 
 fn is_visible_to(event: &BusinessEvent, actor_id: ActorId, now: WorldTick) -> bool {
-    event.actor_id == actor_id && event.reveal_tick.0 <= now.0
+    event.visibility.allows(actor_id) && event.reveal_tick.0 <= now.0
 }
 
 /// Call 1: `Describe` — list public protocol metadata and allowed actions.
@@ -262,6 +283,8 @@ pub fn describe(world: &World, auth: &AuthContext) -> Result<ProtocolDescriptor,
             "claim_last_unit",
             "spawn_entity",
             "cancel_task",
+            "transfer_entity",
+            "custom",
         ],
     })
 }

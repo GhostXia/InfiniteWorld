@@ -4,7 +4,9 @@ use crate::clock::{RevealTick, WorldTick};
 use crate::command::Command;
 use crate::digest::CanonicalHasher;
 use crate::error::{CoreError, ErrorCode};
-use crate::event::{ActionPayload, BusinessEvent, EventOrderKey, Receipt, ReceiptStatus};
+use crate::event::{
+    ActionPayload, BusinessEvent, EventOrderKey, Receipt, ReceiptStatus, VisibilityTarget,
+};
 use crate::id::{ActorId, BranchId, ControlToken, EntityId, EventSeq, RequestKey, WorldId};
 use crate::resource::{LedgerReason, MutationMeta, ResourceLedger};
 use crate::rng::DeterministicRng;
@@ -165,12 +167,31 @@ impl World {
         kind: impl Into<String>,
         detail: impl Into<String>,
     ) -> EventSeq {
+        self.record_scoped_fact(
+            actor_id,
+            VisibilityTarget::Actor(actor_id),
+            reveal_tick,
+            kind,
+            detail,
+        )
+    }
+
+    /// Record a fact with explicit unicast/group/public visibility scope.
+    pub fn record_scoped_fact(
+        &mut self,
+        actor_id: ActorId,
+        visibility: VisibilityTarget,
+        reveal_tick: RevealTick,
+        kind: impl Into<String>,
+        detail: impl Into<String>,
+    ) -> EventSeq {
         let event_seq = self.alloc_event_seq();
         self.events.push(BusinessEvent {
             event_seq,
             world_tick: self.now,
             reveal_tick,
             actor_id,
+            visibility,
             request_id: crate::id::RequestId(format!("fact-{}", event_seq.0)),
             kind: kind.into(),
             detail: detail.into(),
@@ -340,6 +361,7 @@ impl World {
             world_tick: self.now,
             reveal_tick: RevealTick(self.now.0),
             actor_id: cmd.actor_id,
+            visibility: VisibilityTarget::Actor(cmd.actor_id),
             request_id: cmd.request_id.clone(),
             kind: "task_cancelled".to_string(),
             detail: receipt.message.clone(),
@@ -499,6 +521,38 @@ impl World {
                 self.cancelled_tasks.insert(*task_id);
                 Ok(("cancel_task".to_string(), format!("task_id={}", task_id)))
             }
+            ActionPayload::TransferEntity { entity_id, to } => {
+                match self.entities.get_mut(entity_id) {
+                    None => Err(CoreError::new(
+                        ErrorCode::UnknownEntity,
+                        format!("entity {} not found", entity_id),
+                    )),
+                    Some(rec) if rec.removed_tick.is_some() => Err(CoreError::new(
+                        ErrorCode::InvalidInput,
+                        format!("entity {} has been removed", entity_id),
+                    )),
+                    Some(rec) if rec.owner != cmd.actor_id => Err(CoreError::new(
+                        ErrorCode::Unauthorized,
+                        format!("actor {} does not own entity {}", cmd.actor_id, entity_id),
+                    )),
+                    Some(rec) => {
+                        let from = rec.owner;
+                        rec.owner = *to;
+                        Ok((
+                            "transfer_entity".to_string(),
+                            format!("entity={} from={} to={}", entity_id, from, to),
+                        ))
+                    }
+                }
+            }
+            ActionPayload::Custom {
+                mod_id,
+                op,
+                payload,
+            } => Ok((
+                "custom".to_string(),
+                format!("mod={mod_id} op={op} payload={payload}"),
+            )),
         };
 
         let receipt = match result {
@@ -508,6 +562,7 @@ impl World {
                     world_tick: tick,
                     reveal_tick: RevealTick(tick.0),
                     actor_id: cmd.actor_id,
+                    visibility: VisibilityTarget::Actor(cmd.actor_id),
                     request_id: cmd.request_id.clone(),
                     kind,
                     detail: detail.clone(),
@@ -528,6 +583,7 @@ impl World {
                     world_tick: tick,
                     reveal_tick: RevealTick(tick.0),
                     actor_id: cmd.actor_id,
+                    visibility: VisibilityTarget::Actor(cmd.actor_id),
                     request_id: cmd.request_id.clone(),
                     kind: "rejected".to_string(),
                     detail: err.to_string(),

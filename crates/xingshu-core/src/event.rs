@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use crate::clock::{RevealTick, WorldTick};
 use crate::digest::CanonicalHasher;
 use crate::error::ErrorCode;
@@ -43,6 +45,17 @@ pub enum ActionPayload {
     /// Mark a previously scheduled deferred task as cancelled so it will not fire (E25).
     CancelTask {
         task_id: u64,
+    },
+    /// Atomically transfer ownership of a unique (non-fungible) entity.
+    TransferEntity {
+        entity_id: EntityId,
+        to: ActorId,
+    },
+    /// Generic mod-defined action routed through the same authoritative pipeline.
+    Custom {
+        mod_id: String,
+        op: String,
+        payload: String,
     },
 }
 
@@ -105,8 +118,41 @@ impl ActionPayload {
                 h.update_str("cancel_task");
                 h.update_u64(*task_id);
             }
+            ActionPayload::TransferEntity { entity_id, to } => {
+                h.update_str("transfer_entity");
+                h.update_u64(entity_id.0);
+                h.update_u64(to.0);
+            }
+            ActionPayload::Custom {
+                mod_id,
+                op,
+                payload,
+            } => {
+                h.update_str("custom");
+                h.update_str(mod_id);
+                h.update_str(op);
+                h.update_str(payload);
+            }
         }
         h.finalize_hex()
+    }
+}
+
+/// Audience allowed to observe an event once its `reveal_tick` has arrived.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VisibilityTarget {
+    Actor(ActorId),
+    Group(BTreeSet<ActorId>),
+    Public,
+}
+
+impl VisibilityTarget {
+    pub fn allows(&self, actor: ActorId) -> bool {
+        match self {
+            VisibilityTarget::Actor(id) => *id == actor,
+            VisibilityTarget::Group(members) => members.contains(&actor),
+            VisibilityTarget::Public => true,
+        }
     }
 }
 
@@ -117,6 +163,7 @@ pub struct BusinessEvent {
     pub world_tick: WorldTick,
     pub reveal_tick: RevealTick,
     pub actor_id: ActorId,
+    pub visibility: VisibilityTarget,
     pub request_id: RequestId,
     pub kind: String,
     pub detail: String,

@@ -111,6 +111,8 @@ impl ApiExposurePolicy {
             "claim_last_unit",
             "spawn_entity",
             "cancel_task",
+            "transfer_entity",
+            "custom",
         ] {
             allowed_actions.insert(name.to_string());
         }
@@ -160,6 +162,8 @@ fn action_name(action: &PublicAction) -> &'static str {
         PublicAction::ClaimLastUnit { .. } => "claim_last_unit",
         PublicAction::SpawnEntity { .. } => "spawn_entity",
         PublicAction::CancelTask { .. } => "cancel_task",
+        PublicAction::TransferEntity { .. } => "transfer_entity",
+        PublicAction::Custom { .. } => "custom",
     }
 }
 
