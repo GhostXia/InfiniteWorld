@@ -150,6 +150,14 @@ cargo run --release --offline --bin xingshu -- bench
     - **分层方向**：内核公理与内部 API（`0.x`）倾向单一权威入口、敢于删旧留新；公开协议与正式存档依靠显式版本号 + 可验证迁移（E12 / E13）；玩法与基建策略保持高扩展、可插拔。
     - **候选方案——新旧版本转义 Mod（Version Bridge / Adapter Mod）**：参考 Minecraft 生态的 ViaVersion 等外置桥接思路，内核保持单一干净版本不背历史包袱，确有旧 Mod/旧脚本/旧协议兼容需求的服主按需挂载**可选转义 Mod**完成字段、动作与参数映射。
     - **待决事项**：交由后续独立**审计 Agent** 结合当前双入口清单与实际演进成本，决断是收敛删旧、保留兼容层，还是立项“新旧版本转义 Mod”外壳（硬约束：任何转义层均不得绕过守恒、权限、确定性与 `reveal_tick` 底线）。
+15. **前置框架型 Mod 生态与开源魔改内核原则**：
+    - 鼓励社区构建 Library / Framework Mod（前置框架 Mod）；无论多流行，在内核眼中仍与普通 Mod 权限平级，同样受守恒、确定性、`reveal_tick` 与 `before_action` 约束；
+    - `xingshu-core` 不反向依赖任何社区框架 Mod；所有来源/属性/错误继续带 `<mod_id>:` 前缀以便归因；生态变大时可将 `depends_on` 升级为“ID + 语义版本范围”校验；
+    - 尊重开源自由，允许魔改 `xingshu-core` 内核，但修改者必须诚实更新自己的 `core_version` / fork 标识（已纳入 `state_digest()`），防止混档与静默失步。
+16. **开源署名、许可证双轨制与品牌隔离备忘（待正式开源前拍板）**：
+    - 当前 [Cargo.toml](Cargo.toml) 暂为 `LicenseRef-Proprietary`；正式对外开源前，优先评估**双轨制**（内核防白嫖如 `AGPLv3` / 源码可见非商用协议，公开协议规范与 Mod SDK 采用 `Apache-2.0` / `MIT` 以保护 Mod 生态）；
+    - 配套提供 `LICENSE` + `NOTICE`（强制保留原创署名与来源）及 `TRADEMARK.md`（代码可分叉，官方名称与 Logo 不共享，魔改分支须改名并注明基于星枢修改）；
+    - 官方发布结合私钥签名、规范的 Git 时间线与 `core_version` 摘要锚点保留原创溯源证据。
 
 ## 后续建议（待明确指令后推进）
 
