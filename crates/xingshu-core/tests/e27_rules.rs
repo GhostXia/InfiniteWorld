@@ -7,11 +7,13 @@ fn e27_in_flight_obligation_keeps_pinned_rule_across_upgrade() {
             version: "r1".to_string(),
             effective_tick: WorldTick(0),
             fee_bps: 100, // 1%
+            params: Default::default(),
         },
         RuleVersionEntry {
             version: "r2".to_string(),
             effective_tick: WorldTick(100),
             fee_bps: 500, // 5%
+            params: Default::default(),
         },
     ])
     .unwrap();
@@ -35,11 +37,13 @@ fn e27_in_flight_obligation_keeps_pinned_rule_across_upgrade() {
                 version: "a".into(),
                 effective_tick: WorldTick(10),
                 fee_bps: 100,
+                params: Default::default(),
             },
             RuleVersionEntry {
                 version: "b".into(),
                 effective_tick: WorldTick(10),
                 fee_bps: 200,
+                params: Default::default(),
             },
         ])
         .is_err()

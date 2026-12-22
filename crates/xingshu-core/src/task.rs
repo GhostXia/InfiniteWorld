@@ -4,8 +4,9 @@
 //! `Completed`/`Cancelled` + exclusive entity reservation) so any Mod can build
 //! hauling, farming, crafting, combat preemption, or custom work-priority rules on top.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+use crate::digest::CanonicalHasher;
 use crate::error::{CoreError, ErrorCode};
 use crate::id::{ActorId, EntityId};
 
@@ -27,13 +28,14 @@ pub struct TaskRecord {
     pub status: TaskStatus,
 }
 
-/// Deterministic task board with exclusive per-entity reservation locks.
+/// Deterministic task board with configurable per-entity reservation locks.
+/// Default capacity is `1` (exclusive); Mods may pass `> 1` for shared resources
+/// (e.g. a 4-seat table or a multi-team ore vein).
 #[derive(Debug, Clone, Default)]
 pub struct TaskBoard {
     next_id: u64,
     tasks: BTreeMap<u64, TaskRecord>,
-    /// Prevents two actors from claiming the same target entity simultaneously.
-    reservations: BTreeMap<EntityId, ActorId>,
+    reservations: BTreeMap<EntityId, BTreeSet<ActorId>>,
 }
 
 impl TaskBoard {
@@ -49,30 +51,54 @@ impl TaskBoard {
         self.tasks.get(&task_id)
     }
 
+    /// Return the first holder if exclusively reserved (back-compatible helper).
     pub fn reserved_by(&self, entity: EntityId) -> Option<ActorId> {
-        self.reservations.get(&entity).copied()
+        self.reservations
+            .get(&entity)
+            .and_then(|s| s.iter().next().copied())
     }
 
-    /// Create a new task, optionally acquiring an exclusive reservation on `target`.
+    /// Return all actors currently holding a reservation on `entity`.
+    pub fn holders(&self, entity: EntityId) -> Vec<ActorId> {
+        self.reservations
+            .get(&entity)
+            .map(|s| s.iter().copied().collect())
+            .unwrap_or_default()
+    }
+
+    /// Create a new task, optionally acquiring an exclusive (`capacity = 1`) reservation.
     pub fn create(
         &mut self,
         actor: ActorId,
         target: Option<EntityId>,
         kind: impl Into<String>,
     ) -> Result<u64, CoreError> {
+        self.create_with_capacity(actor, target, kind, 1)
+    }
+
+    /// Create a new task with a caller/Mod-chosen per-entity holder capacity.
+    pub fn create_with_capacity(
+        &mut self,
+        actor: ActorId,
+        target: Option<EntityId>,
+        kind: impl Into<String>,
+        max_holders: usize,
+    ) -> Result<u64, CoreError> {
+        let cap = max_holders.max(1);
         if let Some(eid) = target
-            && let Some(&holder) = self.reservations.get(&eid)
-            && holder != actor
+            && let Some(set) = self.reservations.get(&eid)
+            && !set.contains(&actor)
+            && set.len() >= cap
         {
             return Err(CoreError::new(
                 ErrorCode::InsufficientAvailable,
-                format!("entity {} is already reserved by actor {}", eid.0, holder.0),
+                format!("entity {} reached reservation capacity {cap}", eid.0),
             ));
         }
         let id = self.next_id;
         self.next_id += 1;
         if let Some(eid) = target {
-            self.reservations.insert(eid, actor);
+            self.reservations.entry(eid).or_default().insert(actor);
         }
         self.tasks.insert(
             id,
@@ -140,11 +166,43 @@ impl TaskBoard {
             t.target
         };
         if let Some(eid) = target
-            && self.reservations.get(&eid).copied() == Some(actor)
+            && let Some(set) = self.reservations.get_mut(&eid)
         {
-            self.reservations.remove(&eid);
+            set.remove(&actor);
+            if set.is_empty() {
+                self.reservations.remove(&eid);
+            }
         }
         Ok(())
+    }
+
+    pub fn hash_into(&self, hasher: &mut CanonicalHasher) {
+        hasher.update_u64(self.next_id);
+        hasher.update_u64(self.tasks.len() as u64);
+        for (id, t) in &self.tasks {
+            hasher.update_u64(*id);
+            hasher.update_u64(t.actor.0);
+            hasher.update_bool(t.target.is_some());
+            if let Some(eid) = t.target {
+                hasher.update_u64(eid.0);
+            }
+            hasher.update_str(&t.kind);
+            hasher.update_bytes(&[match t.status {
+                TaskStatus::Pending => 0,
+                TaskStatus::Running => 1,
+                TaskStatus::Suspended => 2,
+                TaskStatus::Completed => 3,
+                TaskStatus::Cancelled => 4,
+            }]);
+        }
+        hasher.update_u64(self.reservations.len() as u64);
+        for (eid, set) in &self.reservations {
+            hasher.update_u64(eid.0);
+            hasher.update_u64(set.len() as u64);
+            for a in set {
+                hasher.update_u64(a.0);
+            }
+        }
     }
 
     fn task_mut_owned(

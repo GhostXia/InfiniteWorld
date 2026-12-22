@@ -222,3 +222,20 @@ pub struct EventOrderKey {
     pub actor_id: ActorId,
     pub request_id: RequestId,
 }
+
+/// Strategy helper allowing Mods (e.g. fair auctions) to break same-tick ties without
+/// giving lower `ActorId` values a permanent first-mover advantage.
+pub fn deterministic_tie_score(
+    seed: u64,
+    tick: WorldTick,
+    actor: ActorId,
+    request_id: &str,
+) -> u64 {
+    let mut h = CanonicalHasher::new();
+    h.update_u64(seed);
+    h.update_u64(tick.0);
+    h.update_u64(actor.0);
+    h.update_str(request_id);
+    let b = h.finalize_bytes();
+    u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]])
+}

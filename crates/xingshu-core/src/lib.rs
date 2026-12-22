@@ -30,6 +30,7 @@ pub use digest::CanonicalHasher;
 pub use error::{CoreError, ErrorCode};
 pub use event::{
     ActionPayload, BusinessEvent, EventOrderKey, Receipt, ReceiptStatus, VisibilityTarget,
+    deterministic_tie_score,
 };
 pub use id::{
     ActorId, BranchId, ControlToken, EntityId, EventSeq, RequestId, RequestKey, ResourceId, WorldId,

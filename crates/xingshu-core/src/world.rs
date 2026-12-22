@@ -10,6 +10,7 @@ use crate::event::{
 use crate::id::{ActorId, BranchId, ControlToken, EntityId, EventSeq, RequestKey, WorldId};
 use crate::resource::{LedgerReason, MutationMeta, ResourceLedger};
 use crate::rng::DeterministicRng;
+use crate::task::TaskBoard;
 
 /// Version metadata recorded in world state and included in state digests.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,6 +75,7 @@ pub struct World {
     receipts: BTreeMap<RequestKey, Receipt>,
     ledger: ResourceLedger,
     events: Vec<BusinessEvent>,
+    tasks: TaskBoard,
 }
 
 impl World {
@@ -92,6 +94,7 @@ impl World {
             receipts: BTreeMap::new(),
             ledger: ResourceLedger::new(),
             events: Vec::new(),
+            tasks: TaskBoard::new(),
         }
     }
 
@@ -113,6 +116,14 @@ impl World {
 
     pub fn entities(&self) -> &BTreeMap<EntityId, EntityRecord> {
         &self.entities
+    }
+
+    pub fn tasks(&self) -> &TaskBoard {
+        &self.tasks
+    }
+
+    pub fn tasks_mut(&mut self) -> &mut TaskBoard {
+        &mut self.tasks
     }
 
     pub fn rng_state(&self) -> u64 {
@@ -755,6 +766,7 @@ impl World {
         }
 
         self.ledger.hash_into(&mut h);
+        self.tasks.hash_into(&mut h);
         h.finalize_hex()
     }
 

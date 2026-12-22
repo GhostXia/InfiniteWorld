@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 
 use crate::clock::WorldTick;
+use crate::command::Command;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::BusinessEvent;
 use crate::pack::{PackManifest, validate_and_order_packs};
@@ -16,6 +17,10 @@ use crate::world::World;
 pub trait ModModule {
     fn manifest(&self) -> PackManifest;
     fn on_tick(&mut self, tick: WorldTick, world: &mut World) -> Result<(), CoreError>;
+    /// Optional pre-commit veto hook allowing Mods (e.g. curfew / anti-cheat) to reject actions.
+    fn before_action(&self, _cmd: &Command, _world: &World) -> Result<(), CoreError> {
+        Ok(())
+    }
     /// Optional event hook fired in deterministic load order when an event is dispatched.
     fn on_event(&mut self, _event: &BusinessEvent, _world: &mut World) -> Result<(), CoreError> {
         Ok(())
@@ -99,6 +104,22 @@ impl ModHost {
         for id in &self.load_order {
             if let Some(m) = self.mods.get_mut(id) {
                 m.on_tick(tick, world)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Run all finalized mods' `before_action` veto hooks in deterministic load order.
+    pub fn check_before_action(&self, cmd: &Command, world: &World) -> Result<(), CoreError> {
+        if self.load_order.len() != self.mods.len() {
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                "ModHost::finalize() must succeed before check_before_action()",
+            ));
+        }
+        for id in &self.load_order {
+            if let Some(m) = self.mods.get(id) {
+                m.before_action(cmd, world)?;
             }
         }
         Ok(())

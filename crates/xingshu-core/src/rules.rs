@@ -3,16 +3,20 @@
 //! Ensures rule upgrades apply strictly from their declared `effective_tick`
 //! onward without retroactively rewriting existing contracts or in-flight orders.
 
+use std::collections::BTreeMap;
+
 use crate::clock::WorldTick;
 use crate::error::{CoreError, ErrorCode};
 
-/// Single declared rule version entry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Single declared rule version entry with extensible Mod parameter map.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RuleVersionEntry {
     pub version: String,
     pub effective_tick: WorldTick,
     /// Example deterministic numeric parameter (e.g., fee rate in basis points).
     pub fee_bps: u64,
+    /// Open-ended Mod parameters keyed by `<mod_id>:<param>`.
+    pub params: BTreeMap<String, String>,
 }
 
 /// Ordered schedule of rule versions indexed by effective world tick.
