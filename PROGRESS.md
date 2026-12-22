@@ -57,7 +57,7 @@ cargo run --release --offline --bin xingshu -- bench
 ```
 
 - **格式与静态检查**：`cargo fmt` 与 `clippy -D warnings` 全部通过（**零警告**）。
-- **测试总计**：**62/62 通过**（15 个 crate：`xingshu-core` 24 + `xingshu-cli` 1 + `xingshu-api` 4 + `xingshu-mcp` 1 + `xingshu-mod-demo` 4 + `xingshu-pack-market` 3 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-pack-recipe` 1 + `xingshu-pack-contract` 2 + `xingshu-pack-intel` 1 + `xingshu-pack-flow` 1 + `xingshu-store-sqlite` 5）。
+- **测试总计**：**68/68 通过**（15 个 crate：`xingshu-core` 24 + `xingshu-cli` 1 + `xingshu-api` 4 + `xingshu-mcp` 1 + `xingshu-mod-demo` 10 + `xingshu-pack-market` 3 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-pack-recipe` 1 + `xingshu-pack-contract` 2 + `xingshu-pack-intel` 1 + `xingshu-pack-flow` 1 + `xingshu-store-sqlite` 5）。
 - **跨盘纯英文迁移与丢弃缓存重建（E01 / E02 / E04 / E05）**：已将源码与 `Cargo.lock` 复制到 `D:\temp\xingshu_e01_mig`（不含 `target/`），从子目录 `crates\xingshu-cli` 执行 `pwsh -File ../../scripts/check.ps1` 全部离线通过，7 组 M0 回放摘要逐位一致。
 - **E18 解耦复验**：仅编译测试 `xingshu-core` + `xingshu-cli`（18/18 通过），完全不依赖农田、工厂、经济或自主角色包。
 - **M7 Benchmark-001（Release 单机核心单步基准，非联网承载承诺）**：

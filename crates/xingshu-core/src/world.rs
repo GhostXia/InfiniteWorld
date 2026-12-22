@@ -146,6 +146,18 @@ impl World {
         Ok(())
     }
 
+    /// Set a namespaced attribute `"{namespace}:{key}"` so independent mods writing the
+    /// same short key (e.g. `"price"`) never overwrite each other without rewriting code.
+    pub fn set_entity_attr_namespaced(
+        &mut self,
+        entity_id: EntityId,
+        namespace: &str,
+        key: &str,
+        value: impl Into<String>,
+    ) -> Result<(), CoreError> {
+        self.set_entity_attr(entity_id, format!("{namespace}:{key}"), value)
+    }
+
     /// Soft-remove an entity while keeping its record for history/dispute resolution.
     pub fn soft_remove_entity(&mut self, entity_id: EntityId) -> Result<(), CoreError> {
         let rec = self.entities.get_mut(&entity_id).ok_or_else(|| {

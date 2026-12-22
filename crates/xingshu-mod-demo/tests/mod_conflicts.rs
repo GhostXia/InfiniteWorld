@@ -228,3 +228,42 @@ fn conflict_5_ping_pong_event_cascade_trips_circuit_breaker() {
     assert!(tripped);
     assert!(guard.is_tripped());
 }
+
+#[test]
+fn conflict_resolution_alias_and_namespace_coexist_without_mod_changes() {
+    let (mut w, eid) = spawn_test_world();
+    let mut host = ModHost::new();
+
+    // Two mods share identical mod_id ("dup_pkg") AND identical export ("tax_ledger")!
+    // Host resolves collision solely via `register_with_alias` — zero source changes.
+    host.register(Box::new(AttrWriterMod {
+        id: "dup_pkg",
+        dep: None,
+        export: Some("tax_ledger"),
+        target: eid,
+        key: "a:price",
+        val: "100",
+    }))
+    .unwrap();
+    host.register_with_alias(
+        Box::new(AttrWriterMod {
+            id: "dup_pkg",
+            dep: None,
+            export: Some("tax_ledger"),
+            target: eid,
+            key: "b:price",
+            val: "200",
+        }),
+        "dup_pkg_alt",
+    )
+    .unwrap();
+    assert_eq!(host.finalize().unwrap(), &["dup_pkg", "dup_pkg_alt"]);
+
+    // Host namespaced attribute helper keeps identical short keys ("price") isolated.
+    w.set_entity_attr_namespaced(eid, "mod_a", "price", "100")
+        .unwrap();
+    w.set_entity_attr_namespaced(eid, "mod_b", "price", "200")
+        .unwrap();
+    assert_eq!(w.entities()[&eid].attributes["mod_a:price"], "100");
+    assert_eq!(w.entities()[&eid].attributes["mod_b:price"], "200");
+}

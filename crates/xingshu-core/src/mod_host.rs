@@ -37,20 +37,49 @@ impl ModHost {
     /// Register a mod prior to calling `finalize()`.
     pub fn register(&mut self, module: Box<dyn ModModule>) -> Result<(), CoreError> {
         let id = module.manifest().id;
-        if self.mods.contains_key(&id) {
+        self.register_with_alias(module, id)
+    }
+
+    /// Register a mod under a host-chosen alias without modifying the mod's source code.
+    /// Automatically resolves `mod_id` collisions and namespaces exports when aliased.
+    pub fn register_with_alias(
+        &mut self,
+        module: Box<dyn ModModule>,
+        alias: impl Into<String>,
+    ) -> Result<(), CoreError> {
+        let alias = alias.into();
+        if self.mods.contains_key(&alias) {
             return Err(CoreError::new(
                 ErrorCode::DuplicateId,
-                format!("mod '{id}' already registered"),
+                format!("mod alias '{alias}' already registered"),
             ));
         }
-        self.mods.insert(id, module);
+        self.mods.insert(alias, module);
         self.load_order.clear();
         Ok(())
     }
 
     /// Validate dependencies, exports, references, and cycles, fixing deterministic tick order (E31).
+    /// Uses each mod's registered alias as its effective ID and namespaces duplicate exports
+    /// cleanly when registered under a distinct alias.
     pub fn finalize(&mut self) -> Result<&[String], CoreError> {
-        let manifests: Vec<PackManifest> = self.mods.values().map(|m| m.manifest()).collect();
+        let manifests: Vec<PackManifest> = self
+            .mods
+            .iter()
+            .map(|(alias, m)| {
+                let mut mf = m.manifest();
+                let was_aliased = mf.id != *alias;
+                mf.id = alias.clone();
+                if was_aliased {
+                    mf.exports = mf
+                        .exports
+                        .into_iter()
+                        .map(|e| format!("{alias}:{e}"))
+                        .collect();
+                }
+                mf
+            })
+            .collect();
         self.load_order = validate_and_order_packs(&manifests)?;
         Ok(&self.load_order)
     }
