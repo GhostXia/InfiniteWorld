@@ -19,6 +19,7 @@ pub mod resource;
 pub mod rng;
 pub mod rules;
 pub mod space;
+pub mod task;
 pub mod world;
 
 pub use cascade::CascadeGuard;
@@ -46,4 +47,5 @@ pub use resource::{
 pub use rng::DeterministicRng;
 pub use rules::{InFlightObligation, RuleSchedule, RuleVersionEntry};
 pub use space::{Coord3, Edge, NodeId, TopologyGraph};
+pub use task::{TaskBoard, TaskRecord, TaskStatus};
 pub use world::{EntityRecord, World, WorldConfig};

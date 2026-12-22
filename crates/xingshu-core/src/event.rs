@@ -169,6 +169,8 @@ pub struct BusinessEvent {
     pub detail: String,
     /// Structured metadata keys (e.g. `mod_id`, `op`, `entity_id`) avoiding brittle string parsing.
     pub meta: BTreeMap<String, String>,
+    /// Optional causal parent event enabling chronicle/story Mods and cascade tracing (E32).
+    pub caused_by: Option<EventSeq>,
 }
 
 /// Outcome of a submitted command.

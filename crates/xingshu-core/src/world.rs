@@ -51,6 +51,8 @@ pub struct EntityRecord {
     pub tag: String,
     pub created_tick: WorldTick,
     pub removed_tick: Option<WorldTick>,
+    /// Multi-tag set allowing Mods to query categories like `"food"`, `"burnable"`, etc.
+    pub tags: BTreeSet<String>,
     pub attributes: BTreeMap<String, String>,
 }
 
@@ -158,6 +160,37 @@ impl World {
         self.set_entity_attr(entity_id, format!("{namespace}:{key}"), value)
     }
 
+    /// Add a queryable tag to an active entity (supports namespaced `<mod_id>:<tag>`).
+    pub fn add_entity_tag(
+        &mut self,
+        entity_id: EntityId,
+        tag: impl Into<String>,
+    ) -> Result<(), CoreError> {
+        let rec = self.entities.get_mut(&entity_id).ok_or_else(|| {
+            CoreError::new(
+                ErrorCode::UnknownEntity,
+                format!("entity {} not found", entity_id),
+            )
+        })?;
+        if rec.removed_tick.is_some() {
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                format!("cannot tag removed entity {}", entity_id),
+            ));
+        }
+        rec.tags.insert(tag.into());
+        Ok(())
+    }
+
+    /// Deterministically list all active entity IDs carrying `tag`.
+    pub fn entities_with_tag(&self, tag: &str) -> Vec<EntityId> {
+        self.entities
+            .values()
+            .filter(|e| e.removed_tick.is_none() && e.tags.contains(tag))
+            .map(|e| e.id)
+            .collect()
+    }
+
     /// Soft-remove an entity while keeping its record for history/dispute resolution.
     pub fn soft_remove_entity(&mut self, entity_id: EntityId) -> Result<(), CoreError> {
         let rec = self.entities.get_mut(&entity_id).ok_or_else(|| {
@@ -204,6 +237,19 @@ impl World {
         kind: impl Into<String>,
         detail: impl Into<String>,
     ) -> EventSeq {
+        self.record_scoped_fact_caused(actor_id, visibility, reveal_tick, kind, detail, None)
+    }
+
+    /// Record a fact linked to a causal parent event (`caused_by`) for chronicle/audit Mods.
+    pub fn record_scoped_fact_caused(
+        &mut self,
+        actor_id: ActorId,
+        visibility: VisibilityTarget,
+        reveal_tick: RevealTick,
+        kind: impl Into<String>,
+        detail: impl Into<String>,
+        caused_by: Option<EventSeq>,
+    ) -> EventSeq {
         let event_seq = self.alloc_event_seq();
         self.events.push(BusinessEvent {
             event_seq,
@@ -215,6 +261,7 @@ impl World {
             kind: kind.into(),
             detail: detail.into(),
             meta: BTreeMap::new(),
+            caused_by,
         });
         event_seq
     }
@@ -386,6 +433,7 @@ impl World {
             kind: "task_cancelled".to_string(),
             detail: receipt.message.clone(),
             meta: BTreeMap::new(),
+            caused_by: None,
         });
         self.receipts.insert(key, receipt);
     }
@@ -530,6 +578,7 @@ impl World {
                             tag: tag.clone(),
                             created_tick: tick,
                             removed_tick: None,
+                            tags: BTreeSet::new(),
                             attributes: BTreeMap::new(),
                         },
                     );
@@ -597,6 +646,7 @@ impl World {
                     kind,
                     detail: detail.clone(),
                     meta: event_meta,
+                    caused_by: None,
                 });
                 Receipt {
                     request_id: cmd.request_id.clone(),
@@ -619,6 +669,7 @@ impl World {
                     kind: "rejected".to_string(),
                     detail: err.to_string(),
                     meta: BTreeMap::new(),
+                    caused_by: None,
                 });
                 Receipt {
                     request_id: cmd.request_id.clone(),
@@ -658,6 +709,10 @@ impl World {
             h.update_bool(rec.removed_tick.is_some());
             if let Some(rt) = rec.removed_tick {
                 h.update_u64(rt.0);
+            }
+            h.update_u64(rec.tags.len() as u64);
+            for t in &rec.tags {
+                h.update_str(t);
             }
             h.update_u64(rec.attributes.len() as u64);
             for (ak, av) in &rec.attributes {

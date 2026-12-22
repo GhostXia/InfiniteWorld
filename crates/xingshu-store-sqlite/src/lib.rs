@@ -242,6 +242,7 @@ impl SqliteWorldStore {
                     kind: r.get(5)?,
                     detail: r.get(6)?,
                     meta: std::collections::BTreeMap::new(),
+                    caused_by: None,
                 })
             })
             .map_err(|e| db_err("query load_events", e))?;
