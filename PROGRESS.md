@@ -38,7 +38,7 @@
 | [crates/xingshu-mod-demo](crates/xingshu-mod-demo/Cargo.toml) | 示例联动 Mod | 零改动内核的 7 类完整示范 Mod（`CreditGuildMod` / `TaxMod` / `SectChatMod` / `DurabilityMod` / `ScriptedRuleMod` / `BallisticsMod` / `StockSplitMod` 拆合股+碎股折现）挂载进 `ModHost` 联动运行 | 4 个端到端集成测试 |
 | [crates/xingshu-pack-market](crates/xingshu-pack-market/Cargo.toml) | 现货/期货市场 | 零改动内核的独立金融市场 Mod：价格-时间优先 CLOB 订单簿（部分成交/撤单）、限幅防插针标记价、保证金 `i128` 盈亏与保险基金穿仓强平瀑布 | 3 个集成测试 |
 | [crates/xingshu-mod-diag](crates/xingshu-mod-diag/Cargo.toml) | 可选体检自检 Mod | 零改动内核、按需挂载的诊断 Mod：复用内核底线不变量检查，扫描墓碑实体占比、未命名空间裸属性键冲突风险、可配置事件增长预警 | 1 个集成测试 |
-| [crates/xingshu-mod-map](crates/xingshu-mod-map/Cargo.toml) | 可选地图编辑 Mod | 零改动内核的无头地图编辑器与可选空间约束 Mod：支持坐标边界、禁入节点、单节点容量上限（`None` = 无限地图）、断路重算与 JSON 导出 | 2 个集成测试 |
+| [crates/xingshu-mod-map](crates/xingshu-mod-map/Cargo.toml) | 可选地图编辑 Mod | 零改动内核的无头地图编辑器、可选空间约束（`bounds`/`blocked_nodes`/`max_entities_per_node`）、多 Agent 协同 `WorldAtlas`（图层独立 `meters_per_unit` 比例尺、双向锚点配对与孤岛检测）及 JSON 导出 | 3 个集成测试 |
 
 **文档、UI 预览与脚本**：
 - [ui/index.html](ui/index.html)：零依赖 2D 交互式 UI 预览原型（切换 `Owner`/`Admin`/`Player`、服主策略开关、模拟调用开放/拦截动作、载入真实 `xingshu ui-snapshot` 导出 JSON）。
@@ -59,7 +59,7 @@ cargo run --release --offline --bin xingshu -- bench
 ```
 
 - **格式与静态检查**：`cargo fmt` 与 `clippy -D warnings` 全部通过（**零警告**）。
-- **测试总计**：**73/73 通过**（17 个 crate：`xingshu-core` 24 + `xingshu-cli` 1 + `xingshu-api` 4 + `xingshu-mcp` 1 + `xingshu-mod-demo` 12 + `xingshu-pack-market` 3 + `xingshu-mod-diag` 1 + `xingshu-mod-map` 2 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-pack-recipe` 1 + `xingshu-pack-contract` 2 + `xingshu-pack-intel` 1 + `xingshu-pack-flow` 1 + `xingshu-store-sqlite` 5）。
+- **测试总计**：**74/74 通过**（17 个 crate：`xingshu-core` 24 + `xingshu-cli` 1 + `xingshu-api` 4 + `xingshu-mcp` 1 + `xingshu-mod-demo` 12 + `xingshu-pack-market` 3 + `xingshu-mod-diag` 1 + `xingshu-mod-map` 3 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-pack-recipe` 1 + `xingshu-pack-contract` 2 + `xingshu-pack-intel` 1 + `xingshu-pack-flow` 1 + `xingshu-store-sqlite` 5）。
 - **跨盘纯英文迁移与丢弃缓存重建（E01 / E02 / E04 / E05）**：已将源码与 `Cargo.lock` 复制到 `D:\temp\xingshu_e01_mig`（不含 `target/`），从子目录 `crates\xingshu-cli` 执行 `pwsh -File ../../scripts/check.ps1` 全部离线通过，7 组 M0 回放摘要逐位一致。
 - **E18 解耦复验**：仅编译测试 `xingshu-core` + `xingshu-cli`（18/18 通过），完全不依赖农田、工厂、经济或自主角色包。
 - **M7 Benchmark-001（Release 单机核心单步基准，非联网承载承诺）**：

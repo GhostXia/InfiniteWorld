@@ -4,6 +4,10 @@
 //! (bounding box, blocked nodes, per-node entity capacity) and exports a plain JSON
 //! representation usable by any 2D/3D frontend or external editor.
 
+pub mod atlas;
+
+pub use atlas::{MapLayer, MapPortal, WorldAtlas};
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use xingshu_core::{
