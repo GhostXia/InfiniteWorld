@@ -52,6 +52,8 @@ pub struct EntityRecord {
     pub tag: String,
     pub created_tick: WorldTick,
     pub removed_tick: Option<WorldTick>,
+    /// Optional parent entity for 4X-style scope hierarchies (empire -> sector -> city -> pop).
+    pub parent_id: Option<EntityId>,
     /// Multi-tag set allowing Mods to query categories like `"food"`, `"burnable"`, etc.
     pub tags: BTreeSet<String>,
     pub attributes: BTreeMap<String, String>,
@@ -214,6 +216,98 @@ impl World {
             rec.removed_tick = Some(self.now);
         }
         Ok(())
+    }
+
+    /// Assign or clear an active entity's parent scope while rejecting self-parenting and cycles.
+    pub fn set_entity_parent(
+        &mut self,
+        child_id: EntityId,
+        parent_id: Option<EntityId>,
+    ) -> Result<(), CoreError> {
+        let child = self.entities.get(&child_id).ok_or_else(|| {
+            CoreError::new(
+                ErrorCode::UnknownEntity,
+                format!("entity {} not found", child_id),
+            )
+        })?;
+        if child.removed_tick.is_some() {
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                format!("cannot reparent removed entity {}", child_id),
+            ));
+        }
+
+        if let Some(pid) = parent_id {
+            if pid == child_id {
+                return Err(CoreError::new(
+                    ErrorCode::InvalidInput,
+                    format!("entity {} cannot be its own parent", child_id),
+                ));
+            }
+            let parent = self.entities.get(&pid).ok_or_else(|| {
+                CoreError::new(
+                    ErrorCode::UnknownEntity,
+                    format!("parent entity {} not found", pid),
+                )
+            })?;
+            if parent.removed_tick.is_some() {
+                return Err(CoreError::new(
+                    ErrorCode::InvalidInput,
+                    format!("cannot attach to removed parent entity {}", pid),
+                ));
+            }
+            // Walk ancestor chain from `pid` to guarantee no cycle is introduced.
+            let mut cursor = Some(pid);
+            let mut visited = BTreeSet::new();
+            while let Some(cur) = cursor {
+                if cur == child_id {
+                    return Err(CoreError::new(
+                        ErrorCode::InvalidInput,
+                        format!(
+                            "reparenting {} under {} would create a cycle",
+                            child_id, pid
+                        ),
+                    ));
+                }
+                if !visited.insert(cur) {
+                    break;
+                }
+                cursor = self.entities.get(&cur).and_then(|e| e.parent_id);
+            }
+        }
+
+        if let Some(rec) = self.entities.get_mut(&child_id) {
+            rec.parent_id = parent_id;
+        }
+        Ok(())
+    }
+
+    /// Return an entity's ancestor chain ordered from nearest parent up to the root.
+    pub fn entity_ancestors(&self, entity_id: EntityId) -> Vec<EntityId> {
+        let mut chain = Vec::new();
+        let mut visited = BTreeSet::new();
+        visited.insert(entity_id);
+        let mut cursor = self.entities.get(&entity_id).and_then(|e| e.parent_id);
+        while let Some(cur) = cursor {
+            if !visited.insert(cur) {
+                break;
+            }
+            chain.push(cur);
+            cursor = self.entities.get(&cur).and_then(|e| e.parent_id);
+        }
+        chain
+    }
+
+    /// Return active direct child entity IDs sorted deterministically by `EntityId`.
+    ///
+    /// ponytail: linear scan over `entities`; upgrade path is a derived child index
+    /// maintained in an outer Mod or hook when entity counts exceed ~100k.
+    pub fn entity_children(&self, parent_id: EntityId) -> Vec<EntityId> {
+        self.entities
+            .values()
+            .filter(|e| e.removed_tick.is_none() && e.parent_id == Some(parent_id))
+            .map(|e| e.id)
+            .collect()
     }
 
     /// Check whether `(actor, token)` is currently authorized on this world.
@@ -589,6 +683,7 @@ impl World {
                             tag: tag.clone(),
                             created_tick: tick,
                             removed_tick: None,
+                            parent_id: None,
                             tags: BTreeSet::new(),
                             attributes: BTreeMap::new(),
                         },
@@ -720,6 +815,10 @@ impl World {
             h.update_bool(rec.removed_tick.is_some());
             if let Some(rt) = rec.removed_tick {
                 h.update_u64(rt.0);
+            }
+            h.update_bool(rec.parent_id.is_some());
+            if let Some(pid) = rec.parent_id {
+                h.update_u64(pid.0);
             }
             h.update_u64(rec.tags.len() as u64);
             for t in &rec.tags {

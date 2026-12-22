@@ -22,7 +22,7 @@
 
 | Crate | 里程碑 | 职责 | 关键验收 |
 |---|---|---|---|
-| [crates/xingshu-core](crates/xingshu-core/Cargo.toml) | M0–M2 / M9 / E17 / E27 / E31 / E32 / 空间拓扑 / Mod 宿主 | 纯底座核心：标识、时钟（`TimeBridge`）、隔离 RNG、SHA-256 摘要、守恒账本、同刻序（含 `deterministic_tie_score`）、`World` 状态机（`replay`、多标签 `tags`、属性槽、软删除、`TransferEntity`、`Custom` 动作、内嵌 `TaskBoard`）、协议 0.1（`subscribe_with_limit`、`VisibilityTarget`）、差分轨迹、规则生效点（含开放 `params`）、级联熔断、因果链 `caused_by`、可中断可共享容量任务预约锁（`task.rs`）、整数空间拓扑、内容包依赖与互斥校验、薄 Mod 宿主（含 `before_action` 否决钩子） | 26 个集成测试 |
+| [crates/xingshu-core](crates/xingshu-core/Cargo.toml) | M0–M2 / M9 / E17 / E27 / E31 / E32 / 空间拓扑 / Mod 宿主 | 纯底座核心：标识、时钟（`TimeBridge`）、隔离 RNG、SHA-256 摘要、守恒账本、同刻序（含 `deterministic_tie_score`）、`World` 状态机（`replay`、多标签 `tags`、`parent_id` 无环层级归属、属性槽、软删除、`TransferEntity`、`Custom` 动作、内嵌 `TaskBoard`）、纯整数 `ModifierSet` 修正栈（`modifier.rs`）、协议 0.1（`subscribe_with_limit`、`VisibilityTarget`）、差分轨迹、规则生效点（含开放 `params`）、级联熔断、因果链 `caused_by`、可中断可共享容量任务预约锁（`task.rs`）、整数空间拓扑、内容包依赖与互斥校验、薄 Mod 宿主（含 `before_action` 否决钩子） | 28 个集成测试 |
 | [crates/xingshu-cli](crates/xingshu-cli/Cargo.toml) | M0 / M1 / M2 / M7 | 无界面运行入口 `xingshu`（子命令：`empty`、`run-m0`、`replay-check`、`m1-demo`、`m2-diff`、`bench`、`check-path`），不依赖任何玩法包 | 1 个路径越界单元测试（E21） |
 | [crates/xingshu-pack-farm](crates/xingshu-pack-farm/Cargo.toml) | M3 | 独立农田规则包：生长时间线、参考逐分钟对照、同刻冲突、世代号防旧定时器、修复窗口与终拒、版本化原子文件快照持久化 | 5 个集成测试（含 5,748 组有序同刻对） |
 | [crates/xingshu-agent](crates/xingshu-agent/Cargo.toml) | M4 | 独立自主角色运行时：仅通过 M1 公开协议 `observe`/`subscribe`/`act` 交互，含可替换 `DecisionPolicy` 与零依赖 `UtilityPolicy` | 2 个集成测试（1+10 NPC 离线推进、12 人全自主港口） |
@@ -59,7 +59,7 @@ cargo run --release --offline --bin xingshu -- bench
 ```
 
 - **格式与静态检查**：`cargo fmt` 与 `clippy -D warnings` 全部通过（**零警告**）。
-- **测试总计**：**76/76 通过**（17 个 crate：`xingshu-core` 26 + `xingshu-cli` 1 + `xingshu-api` 4 + `xingshu-mcp` 1 + `xingshu-mod-demo` 12 + `xingshu-pack-market` 3 + `xingshu-mod-diag` 1 + `xingshu-mod-map` 3 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-pack-recipe` 1 + `xingshu-pack-contract` 2 + `xingshu-pack-intel` 1 + `xingshu-pack-flow` 1 + `xingshu-store-sqlite` 5）。
+- **测试总计**：**78/78 通过**（17 个 crate：`xingshu-core` 28 + `xingshu-cli` 1 + `xingshu-api` 4 + `xingshu-mcp` 1 + `xingshu-mod-demo` 12 + `xingshu-pack-market` 3 + `xingshu-mod-diag` 1 + `xingshu-mod-map` 3 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-pack-recipe` 1 + `xingshu-pack-contract` 2 + `xingshu-pack-intel` 1 + `xingshu-pack-flow` 1 + `xingshu-store-sqlite` 5）。
 - **跨盘纯英文迁移与丢弃缓存重建（E01 / E02 / E04 / E05）**：已将源码与 `Cargo.lock` 复制到 `D:\temp\xingshu_e01_mig`（不含 `target/`），从子目录 `crates\xingshu-cli` 执行 `pwsh -File ../../scripts/check.ps1` 全部离线通过，7 组 M0 回放摘要逐位一致。
 - **E18 解耦复验**：仅编译测试 `xingshu-core` + `xingshu-cli`（18/18 通过），完全不依赖农田、工厂、经济或自主角色包。
 - **M7 Benchmark-001（Release 单机核心单步基准，非联网承载承诺）**：
@@ -138,6 +138,9 @@ cargo run --release --offline --bin xingshu -- bench
 11. **以纯整数 `Coord3` 坐标系作为地图规划基础（兼容 2D / 2.5D / 3D）**：
     - 统一以 [space.rs](crates/xingshu-core/src/space.rs) 的纯整数 `Coord3 { x: i64, y: i64, z: i64 }` 作为地图空间规划基准（零浮点，保跨平台 D4 确定性）；
     - **按需升维**：纯图拓扑 Mod 可忽略 `z`；2D 地图用 `z = 0`；常规 MMO 优先 2.5D（2D 分区 + 离散高度层：地下/地面/空域）；仅空战/体素/立体建造 Mod 按需启用完整 3D 分区与 `i128` 整数球/AABB/扫掠碰撞。
+12. **借鉴 4X（群星 / 文明）的薄内核与 Mod 边界**：
+    - 内核仅吸收通用原语：纯整数基点 `ModifierSet`（可溯源、带 `expire_tick`、`i128` 归约）与 `EntityRecord::parent_id`（无环层级归属）；
+    - 具体 4X 玩法（科技/市政 DAG、地块邻接加成、外交好感账本、分支事件链、舰队蓝图模板）均留在独立 Mod，避免群星式后期 O(N²) 逐个体轮询与隐式黑盒修正。
 
 ## 后续建议（待明确指令后推进）
 
