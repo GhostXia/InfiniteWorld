@@ -11,6 +11,7 @@ pub mod contract;
 pub mod digest;
 pub mod error;
 pub mod event;
+pub mod fog;
 pub mod id;
 pub mod mod_host;
 pub mod modifier;
@@ -20,6 +21,7 @@ pub mod resource;
 pub mod rng;
 pub mod rules;
 pub mod space;
+pub mod spatial;
 pub mod task;
 pub mod world;
 
@@ -33,6 +35,7 @@ pub use event::{
     ActionPayload, BusinessEvent, EventOrderKey, Receipt, ReceiptStatus, VisibilityTarget,
     deterministic_tie_score,
 };
+pub use fog::{FogMemory, LastSeenRecord, VisibilityState};
 pub use id::{
     ActorId, BranchId, ControlToken, EntityId, EventSeq, RequestId, RequestKey, ResourceId, WorldId,
 };
@@ -50,5 +53,6 @@ pub use resource::{
 pub use rng::DeterministicRng;
 pub use rules::{InFlightObligation, RuleSchedule, RuleVersionEntry};
 pub use space::{Coord3, Edge, NodeId, TopologyGraph};
+pub use spatial::{CellKey, SpatialGrid};
 pub use task::{TaskBoard, TaskRecord, TaskStatus};
 pub use world::{EntityRecord, World, WorldConfig};
