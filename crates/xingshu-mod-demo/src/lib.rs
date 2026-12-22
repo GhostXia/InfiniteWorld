@@ -7,8 +7,10 @@
 //! - Emitting group-scoped notifications (`VisibilityTarget::Group`).
 //! - Fixed-point deterministic interest accrual in `on_tick` (zero floating-point drift).
 
+pub mod stock;
 pub mod suite;
 
+pub use stock::{ConversionReceipt, StockSplitMod};
 pub use suite::{BallisticsMod, DurabilityMod, ScriptedRuleMod, SectChatMod, TaxMod};
 
 use std::collections::{BTreeMap, BTreeSet};

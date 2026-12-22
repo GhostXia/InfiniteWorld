@@ -35,7 +35,7 @@
 | [crates/xingshu-store-sqlite](crates/xingshu-store-sqlite/Cargo.toml) | 持久化 | 独立 SQLite 适配器（`rusqlite` bundled）：WAL + FULL、`BEGIN IMMEDIATE` 单事务原子提交事件/回执/outbox、`PRAGMA integrity_check` 与版本拒载、多世界/分支隔离、迁移前备份校验、`verify_recovery` D2 恢复校验、`writer_lease` 写者租约防双写（E30） | 5 个集成测试（E11–E14、E22 D2、E30） |
 | [crates/xingshu-api](crates/xingshu-api/Cargo.toml) | 可配置接口网关 | 服主/管理员可自定义 `ApiExposurePolicy`、`AccessControl`（`Owner` 强制全可见 + 只读/修改/再授权下放）、`DefenseGuard`（密钥身分组 RBAC、签名信封、一次性 `nonce` 防重放、Hashcash PoW 防洪泛、按刻限流，预留 `Ed25519` 升级位），并输出 2D/3D 通用 JSON 视图 | 4 个集成测试 |
 | [crates/xingshu-mcp](crates/xingshu-mcp/Cargo.toml) | 外部 MCP 薄壳 | 单向依赖 `xingshu-api` -> `xingshu-core` 的独立工具适配外壳（`tools/list` 按 `ApiExposurePolicy` 动态裁剪，`tools/call` 原样受网关策略与权限约束，不暴露内核特权） | 1 个集成测试 |
-| [crates/xingshu-mod-demo](crates/xingshu-mod-demo/Cargo.toml) | 示例联动 Mod | 零改动内核的 6 类完整示范 Mod（`CreditGuildMod` / `TaxMod` / `SectChatMod` / `DurabilityMod` / `ScriptedRuleMod` / `BallisticsMod`）挂载进同一 `ModHost` 联动运行 | 2 个端到端集成测试 |
+| [crates/xingshu-mod-demo](crates/xingshu-mod-demo/Cargo.toml) | 示例联动 Mod | 零改动内核的 7 类完整示范 Mod（`CreditGuildMod` / `TaxMod` / `SectChatMod` / `DurabilityMod` / `ScriptedRuleMod` / `BallisticsMod` / `StockSplitMod` 拆合股+碎股折现）挂载进 `ModHost` 联动运行 | 4 个端到端集成测试 |
 
 **文档、UI 预览与脚本**：
 - [ui/index.html](ui/index.html)：零依赖 2D 交互式 UI 预览原型（切换 `Owner`/`Admin`/`Player`、服主策略开关、模拟调用开放/拦截动作、载入真实 `xingshu ui-snapshot` 导出 JSON）。
@@ -56,7 +56,7 @@ cargo run --release --offline --bin xingshu -- bench
 ```
 
 - **格式与静态检查**：`cargo fmt` 与 `clippy -D warnings` 全部通过（**零警告**）。
-- **测试总计**：**57/57 通过**（14 个 crate：`xingshu-core` 24 + `xingshu-cli` 1 + `xingshu-api` 4 + `xingshu-mcp` 1 + `xingshu-mod-demo` 2 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-pack-recipe` 1 + `xingshu-pack-contract` 2 + `xingshu-pack-intel` 1 + `xingshu-pack-flow` 1 + `xingshu-store-sqlite` 5）。
+- **测试总计**：**59/59 通过**（14 个 crate：`xingshu-core` 24 + `xingshu-cli` 1 + `xingshu-api` 4 + `xingshu-mcp` 1 + `xingshu-mod-demo` 4 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 4 + `xingshu-pack-recipe` 1 + `xingshu-pack-contract` 2 + `xingshu-pack-intel` 1 + `xingshu-pack-flow` 1 + `xingshu-store-sqlite` 5）。
 - **跨盘纯英文迁移与丢弃缓存重建（E01 / E02 / E04 / E05）**：已将源码与 `Cargo.lock` 复制到 `D:\temp\xingshu_e01_mig`（不含 `target/`），从子目录 `crates\xingshu-cli` 执行 `pwsh -File ../../scripts/check.ps1` 全部离线通过，7 组 M0 回放摘要逐位一致。
 - **E18 解耦复验**：仅编译测试 `xingshu-core` + `xingshu-cli`（18/18 通过），完全不依赖农田、工厂、经济或自主角色包。
 - **M7 Benchmark-001（Release 单机核心单步基准，非联网承载承诺）**：
