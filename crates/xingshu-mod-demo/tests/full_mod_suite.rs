@@ -171,9 +171,10 @@ fn run_full_mod_world() -> String {
     .unwrap();
     assert!(matches!(broken_xfer.status, ReceiptStatus::Rejected(_)));
 
-    // 5. Run ticks: scripted rule sets attribute & fixed-point ballistics advances deterministically.
+    // 5. Run ticks: scripted rule skips soft-removed relic; core rejects direct mutation on removed entity.
     host.tick_all(WorldTick(6), &mut w).unwrap();
-    assert_eq!(w.entities()[&relic].attributes["weather"], "storm");
+    assert!(!w.entities()[&relic].attributes.contains_key("weather"));
+    assert!(w.set_entity_attr(relic, "hack", "1").is_err());
     // 4 sub-steps: vel 100->90->80->70->60, pos 0+100+90+80+70 = 340
     assert_eq!(w.entities()[&arrow].attributes["pos_x_mm"], "340");
     assert_eq!(w.entities()[&arrow].attributes["vel_x_mm"], "60");

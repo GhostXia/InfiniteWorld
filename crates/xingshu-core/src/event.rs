@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::clock::{RevealTick, WorldTick};
 use crate::digest::CanonicalHasher;
@@ -167,6 +167,8 @@ pub struct BusinessEvent {
     pub request_id: RequestId,
     pub kind: String,
     pub detail: String,
+    /// Structured metadata keys (e.g. `mod_id`, `op`, `entity_id`) avoiding brittle string parsing.
+    pub meta: BTreeMap<String, String>,
 }
 
 /// Outcome of a submitted command.

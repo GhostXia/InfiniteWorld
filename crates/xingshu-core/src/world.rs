@@ -122,7 +122,8 @@ impl World {
         self.rng.peek_derived(domain_tag, key)
     }
 
-    /// Set a mod-defined attribute on an existing entity (deterministic, included in digest).
+    /// Set a mod-defined attribute on an active (non-removed) entity.
+    /// Rejects soft-removed entities to preserve historical integrity.
     pub fn set_entity_attr(
         &mut self,
         entity_id: EntityId,
@@ -135,6 +136,12 @@ impl World {
                 format!("entity {} not found", entity_id),
             )
         })?;
+        if rec.removed_tick.is_some() {
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                format!("cannot modify attribute on removed entity {}", entity_id),
+            ));
+        }
         rec.attributes.insert(key.into(), value.into());
         Ok(())
     }
@@ -195,6 +202,7 @@ impl World {
             request_id: crate::id::RequestId(format!("fact-{}", event_seq.0)),
             kind: kind.into(),
             detail: detail.into(),
+            meta: BTreeMap::new(),
         });
         event_seq
     }
@@ -365,6 +373,7 @@ impl World {
             request_id: cmd.request_id.clone(),
             kind: "task_cancelled".to_string(),
             detail: receipt.message.clone(),
+            meta: BTreeMap::new(),
         });
         self.receipts.insert(key, receipt);
     }
@@ -386,6 +395,7 @@ impl World {
 
         let event_seq = self.alloc_event_seq();
         let tick = self.now;
+        let mut event_meta = BTreeMap::new();
         let result: Result<(String, String), CoreError> = match &cmd.payload {
             ActionPayload::Mint {
                 to,
@@ -538,6 +548,9 @@ impl World {
                     Some(rec) => {
                         let from = rec.owner;
                         rec.owner = *to;
+                        event_meta.insert("entity_id".to_string(), entity_id.0.to_string());
+                        event_meta.insert("from".to_string(), from.0.to_string());
+                        event_meta.insert("to".to_string(), to.0.to_string());
                         Ok((
                             "transfer_entity".to_string(),
                             format!("entity={} from={} to={}", entity_id, from, to),
@@ -549,10 +562,15 @@ impl World {
                 mod_id,
                 op,
                 payload,
-            } => Ok((
-                "custom".to_string(),
-                format!("mod={mod_id} op={op} payload={payload}"),
-            )),
+            } => {
+                event_meta.insert("mod_id".to_string(), mod_id.clone());
+                event_meta.insert("op".to_string(), op.clone());
+                event_meta.insert("payload".to_string(), payload.clone());
+                Ok((
+                    "custom".to_string(),
+                    format!("mod={mod_id} op={op} payload={payload}"),
+                ))
+            }
         };
 
         let receipt = match result {
@@ -566,6 +584,7 @@ impl World {
                     request_id: cmd.request_id.clone(),
                     kind,
                     detail: detail.clone(),
+                    meta: event_meta,
                 });
                 Receipt {
                     request_id: cmd.request_id.clone(),
@@ -587,6 +606,7 @@ impl World {
                     request_id: cmd.request_id.clone(),
                     kind: "rejected".to_string(),
                     detail: err.to_string(),
+                    meta: BTreeMap::new(),
                 });
                 Receipt {
                     request_id: cmd.request_id.clone(),

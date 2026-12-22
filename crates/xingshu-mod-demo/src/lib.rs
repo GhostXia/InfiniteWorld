@@ -87,9 +87,11 @@ impl ModModule for CreditGuildMod {
 
     fn on_event(&mut self, event: &BusinessEvent, world: &mut World) -> Result<(), CoreError> {
         match event.kind.as_str() {
-            "custom" if event.detail.contains("mod=credit_guild op=borrow") => {
-                // Expected detail suffix: `payload=<positive_integer>`.
-                if let Some((_, raw)) = event.detail.rsplit_once("payload=")
+            "custom"
+                if event.meta.get("mod_id").map(String::as_str) == Some("credit_guild")
+                    && event.meta.get("op").map(String::as_str) == Some("borrow") =>
+            {
+                if let Some(raw) = event.meta.get("payload")
                     && let Ok(amount) = raw.trim().parse::<i128>()
                 {
                     self.apply_borrow(event.actor_id, amount, world);
@@ -97,9 +99,10 @@ impl ModModule for CreditGuildMod {
             }
             "transfer_entity" => {
                 self.entity_transfers_seen += 1;
-                if let Some(rest) = event.detail.strip_prefix("entity=entity:")
-                    && let Some((id_str, _)) = rest.split_once(' ')
-                    && let Ok(raw_id) = id_str.parse::<u64>()
+                if let Some(raw_id) = event
+                    .meta
+                    .get("entity_id")
+                    .and_then(|s| s.parse::<u64>().ok())
                 {
                     let eid = EntityId(raw_id);
                     let _ = world.set_entity_attr(

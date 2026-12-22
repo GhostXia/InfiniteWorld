@@ -74,9 +74,10 @@ impl ModModule for SectChatMod {
 
     fn on_event(&mut self, event: &BusinessEvent, world: &mut World) -> Result<(), CoreError> {
         if event.kind == "custom"
-            && event.detail.contains("mod=sect_chat op=say")
+            && event.meta.get("mod_id").map(String::as_str) == Some("sect_chat")
+            && event.meta.get("op").map(String::as_str) == Some("say")
             && self.members.contains(&event.actor_id)
-            && let Some((_, text)) = event.detail.rsplit_once("payload=")
+            && let Some(text) = event.meta.get("payload")
         {
             self.messages_routed += 1;
             world.record_scoped_fact(
@@ -84,7 +85,7 @@ impl ModModule for SectChatMod {
                 VisibilityTarget::Group(self.members.clone()),
                 RevealTick(world.now().0),
                 "sect_message",
-                text.to_string(),
+                text.clone(),
             );
         }
         Ok(())
@@ -110,9 +111,10 @@ impl ModModule for DurabilityMod {
         if event.kind != "transfer_entity" {
             return Ok(());
         }
-        if let Some(rest) = event.detail.strip_prefix("entity=entity:")
-            && let Some((id_s, _)) = rest.split_once(' ')
-            && let Ok(raw_id) = id_s.parse::<u64>()
+        if let Some(raw_id) = event
+            .meta
+            .get("entity_id")
+            .and_then(|s| s.parse::<u64>().ok())
         {
             let eid = EntityId(raw_id);
             let cur: u64 = world
@@ -165,7 +167,11 @@ impl ModModule for ScriptedRuleMod {
     }
 
     fn on_tick(&mut self, _tick: WorldTick, world: &mut World) -> Result<(), CoreError> {
-        if world.entities().contains_key(&self.target) {
+        if world
+            .entities()
+            .get(&self.target)
+            .is_some_and(|e| e.removed_tick.is_none())
+        {
             world.set_entity_attr(self.target, self.key.clone(), self.value.clone())?;
         }
         Ok(())
