@@ -11,7 +11,7 @@
 //! so `xingshu-api` stays zero-dependency and offline-reproducible. Upgrade path: swap
 //! `verify_signature` to Ed25519 (`ed25519-dalek`) when exposing real network sockets.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use xingshu_core::{ActorId, BranchId, CanonicalHasher, WorldId, WorldTick};
 
@@ -118,7 +118,8 @@ pub struct DefenseGuard {
     pub required_pow_bits: u32,
     pub max_requests_per_tick: u32,
     keys: BTreeMap<String, KeyRecord>,
-    seen_nonces: BTreeSet<(String, u64)>,
+    /// Maps `(key_id, nonce) -> seen_tick` so expired entries can be pruned deterministically.
+    seen_nonces: BTreeMap<(String, u64), u64>,
     window_counts: BTreeMap<(String, u64), u32>,
 }
 
@@ -130,9 +131,24 @@ impl DefenseGuard {
             required_pow_bits,
             max_requests_per_tick,
             keys: BTreeMap::new(),
-            seen_nonces: BTreeSet::new(),
+            seen_nonces: BTreeMap::new(),
             window_counts: BTreeMap::new(),
         }
+    }
+
+    /// Prune rate-limit windows and nonce records strictly older than `cutoff_tick` to
+    /// prevent unbounded memory growth on long-running servers.
+    /// Returns `(pruned_windows, pruned_nonces)`.
+    pub fn prune_before(&mut self, cutoff_tick: WorldTick) -> (usize, usize) {
+        let win_before = self.window_counts.len();
+        self.window_counts
+            .retain(|(_, tick), _| *tick >= cutoff_tick.0);
+        let nonce_before = self.seen_nonces.len();
+        self.seen_nonces.retain(|_, tick| *tick >= cutoff_tick.0);
+        (
+            win_before - self.window_counts.len(),
+            nonce_before - self.seen_nonces.len(),
+        )
     }
 
     pub fn register_key(&mut self, record: KeyRecord) {
@@ -183,9 +199,10 @@ impl DefenseGuard {
         }
 
         let nonce_key = (env.key_id.clone(), env.nonce);
-        if !self.seen_nonces.insert(nonce_key) {
+        if self.seen_nonces.contains_key(&nonce_key) {
             return Err(DefenseError::ReplayDetected);
         }
+        self.seen_nonces.insert(nonce_key, now.0);
 
         self.window_counts.insert(rate_key, used + 1);
         Ok(rec.clone())

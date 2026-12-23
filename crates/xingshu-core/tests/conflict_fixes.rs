@@ -126,10 +126,10 @@ fn task_board_zero_capacity_and_time_bridge_segmented_catchup() {
         .create_with_capacity(actor, Some(EntityId(10)), "mine", 0);
     assert_eq!(err.unwrap_err().code, ErrorCode::InsufficientAvailable);
 
-    assert!(TimeBridge::try_new(0, 5, 0).is_err());
-    assert!(TimeBridge::try_new(1000, 0, 0).is_err());
+    assert!(TimeBridge::new(0, 5, 0).is_err());
+    assert!(TimeBridge::new(1000, 0, 0).is_err());
 
-    let mut tb = TimeBridge::try_new(1000, 5, 0).unwrap();
+    let mut tb = TimeBridge::new(1000, 5, 0).unwrap();
     // 12 seconds elapsed: segmented into 5 + 5 + 2 instead of silently losing 7 ticks.
     assert_eq!(tb.poll(12_000), (5, false));
     assert_eq!(tb.poll(12_000), (5, false));

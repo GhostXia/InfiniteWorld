@@ -219,7 +219,7 @@ impl VersionBridgeMod {
             }
         }
 
-        let bridge = TimeBridge::try_new(tick_ms, max_catchup, cfg.start_wall_ms)?;
+        let bridge = TimeBridge::new(tick_ms, max_catchup, cfg.start_wall_ms)?;
         self.translated_count += 1;
         self.warning_count += warnings.len() as u64;
         Ok(TranslationReport {

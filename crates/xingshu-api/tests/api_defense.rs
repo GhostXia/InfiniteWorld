@@ -95,4 +95,9 @@ fn defense_enforces_rbac_signature_nonce_pow_and_rate_limit() {
         guard.verify_and_admit(&ea2, WorldTick(11), UserRole::Admin),
         Err(DefenseError::RevokedKey)
     );
+
+    // Pruning entries before tick 11 frees tick-10 rate windows and nonces cleanly.
+    let (pruned_windows, pruned_nonces) = guard.prune_before(WorldTick(11));
+    assert_eq!(pruned_windows, 1);
+    assert_eq!(pruned_nonces, 2);
 }

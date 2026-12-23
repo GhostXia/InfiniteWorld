@@ -53,3 +53,14 @@ fn margin_liquidation_waterfall_uses_insurance_fund_and_reports_bad_debt() {
     assert_eq!(out.uncovered_bad_debt, 10);
     assert_eq!(insurance, 0);
 }
+
+#[test]
+fn clob_rejects_self_trade_atomically() {
+    let mut book = OrderBook::new();
+    let trader = ActorId(7);
+
+    book.place_limit(trader, OrderSide::Sell, 100, 10).unwrap();
+    // Same actor crossing own resting ask is rejected atomically.
+    assert!(book.place_limit(trader, OrderSide::Buy, 100, 5).is_err());
+    assert!(book.fills.is_empty());
+}

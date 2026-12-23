@@ -26,7 +26,7 @@ fn r15_ballot_counts_each_voter_once_and_supports_override_and_revoke() {
 
 #[test]
 fn r17_multisig_dedup_and_daily_cap_block_split_orders() {
-    let mut t = Treasury::new(200, 100, 2);
+    let mut t = Treasury::new(200, 100, 2).unwrap();
     let a1 = ActorId(1);
     let a2 = ActorId(2);
 
@@ -47,7 +47,7 @@ fn r17_multisig_dedup_and_daily_cap_block_split_orders() {
 
 #[test]
 fn r78_dual_proposal_overspend_prevented() {
-    let mut t = Treasury::new(100, 200, 1);
+    let mut t = Treasury::new(100, 200, 1).unwrap();
     t.reserve_proposal(80).unwrap();
     assert_eq!(t.available(), 20);
     assert!(t.reserve_proposal(80).is_err());
@@ -56,7 +56,7 @@ fn r78_dual_proposal_overspend_prevented() {
 
 #[test]
 fn r18_dissolution_pays_debts_before_remainder() {
-    let mut t = Treasury::new(100, 200, 1);
+    let mut t = Treasury::new(100, 200, 1).unwrap();
     t.debts.insert(ActorId(10), 40);
     t.debts.insert(ActorId(11), 25);
 
@@ -64,5 +64,22 @@ fn r18_dissolution_pays_debts_before_remainder() {
     assert_eq!(paid.get(&ActorId(10)).copied(), Some(40));
     assert_eq!(paid.get(&ActorId(11)).copied(), Some(25));
     assert_eq!(remainder, 35);
+    assert_eq!(t.balance, 0);
+}
+
+#[test]
+fn insolvent_dissolution_allocates_proportionally_and_rejects_zero_multisig() {
+    assert!(Treasury::new(100, 100, 0).is_err());
+
+    // Balance 100 vs total debts 200 (ActorId(1) owed 100, ActorId(2) owed 100):
+    // Fair proportional payout is 50/50, NOT 100/0 favoring smaller ActorId.
+    let mut t = Treasury::new(100, 200, 1).unwrap();
+    t.debts.insert(ActorId(1), 100);
+    t.debts.insert(ActorId(2), 100);
+
+    let (paid, remainder) = t.dissolve();
+    assert_eq!(paid.get(&ActorId(1)).copied(), Some(50));
+    assert_eq!(paid.get(&ActorId(2)).copied(), Some(50));
+    assert_eq!(remainder, 0);
     assert_eq!(t.balance, 0);
 }

@@ -88,15 +88,22 @@ pub struct Treasury {
 }
 
 impl Treasury {
-    pub fn new(balance: u64, daily_cap: u64, multisig_threshold: usize) -> Self {
-        Self {
+    /// Create a treasury. Rejects `multisig_threshold == 0` explicitly instead of silently clamping.
+    pub fn new(balance: u64, daily_cap: u64, multisig_threshold: usize) -> Result<Self, CoreError> {
+        if multisig_threshold == 0 {
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                "multisig_threshold must be >= 1",
+            ));
+        }
+        Ok(Self {
             balance,
             reserved: 0,
             daily_cap,
             daily_spent: 0,
-            multisig_threshold: multisig_threshold.max(1),
+            multisig_threshold,
             debts: BTreeMap::new(),
-        }
+        })
     }
 
     pub fn available(&self) -> u64 {
@@ -152,17 +159,55 @@ impl Treasury {
     }
 
     /// Dissolve treasury: settle recorded debts first, then return `(paid_debts, remaining_pool)` (R18).
+    /// When insolvent (`balance < total_debts`), distributes `balance` proportionally via
+    /// deterministic largest-remainder allocation instead of favoring smaller `ActorId`s.
     pub fn dissolve(&mut self) -> (BTreeMap<ActorId, u64>, u64) {
         let mut paid = BTreeMap::new();
+        let total_owed: u128 = self.debts.values().map(|&v| u128::from(v)).sum();
+        if total_owed == 0 {
+            let remainder = self.balance;
+            self.balance = 0;
+            self.reserved = 0;
+            return (paid, remainder);
+        }
+        if u128::from(self.balance) >= total_owed {
+            for (&creditor, &owed) in &self.debts {
+                self.balance -= owed;
+                paid.insert(creditor, owed);
+            }
+            self.debts.clear();
+            self.reserved = 0;
+            let remainder = self.balance;
+            self.balance = 0;
+            return (paid, remainder);
+        }
+
+        // Insolvent: deterministic largest-remainder proportional payout.
+        let pool = u128::from(self.balance);
+        let mut shares: Vec<(ActorId, u64, u128)> = Vec::with_capacity(self.debts.len());
+        let mut distributed: u64 = 0;
         for (&creditor, &owed) in &self.debts {
-            let pay = owed.min(self.balance);
-            self.balance -= pay;
-            paid.insert(creditor, pay);
+            let numer = pool.saturating_mul(u128::from(owed));
+            let base = (numer / total_owed) as u64;
+            let rem = numer % total_owed;
+            distributed += base;
+            shares.push((creditor, base, rem));
+        }
+        let mut leftover = self.balance.saturating_sub(distributed);
+        shares.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
+        for entry in &mut shares {
+            if leftover == 0 {
+                break;
+            }
+            entry.1 += 1;
+            leftover -= 1;
+        }
+        for (creditor, amount, _) in shares {
+            paid.insert(creditor, amount);
         }
         self.debts.clear();
         self.reserved = 0;
-        let remainder = self.balance;
         self.balance = 0;
-        (paid, remainder)
+        (paid, 0)
     }
 }

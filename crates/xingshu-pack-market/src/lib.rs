@@ -72,6 +72,25 @@ impl OrderBook {
                 "order price and qty must be > 0",
             ));
         }
+        // Atomic self-trade prevention (anti-wash-trading): reject before mutating book.
+        let would_self_trade = match side {
+            OrderSide::Buy => self
+                .asks
+                .iter()
+                .take_while(|&(&(ask_price, _), _)| ask_price <= price)
+                .any(|(_, resting)| resting.actor == actor),
+            OrderSide::Sell => self
+                .bids
+                .iter()
+                .take_while(|&(&(Reverse(bid_price), _), _)| bid_price >= price)
+                .any(|(_, resting)| resting.actor == actor),
+        };
+        if would_self_trade {
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                "self-trade rejected (wash trading forbidden)",
+            ));
+        }
         let id = self.next_id;
         let seq = self.next_seq;
         self.next_id += 1;

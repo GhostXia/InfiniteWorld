@@ -36,19 +36,9 @@ pub struct TimeBridge {
 }
 
 impl TimeBridge {
-    /// Legacy compatibility constructor clamping `0` inputs to `1`.
-    /// Prefer [`Self::try_new`] when explicit rejection of `0` is desired.
-    pub fn new(tick_duration_ms: u64, max_catchup_ticks: u64, start_wall_ms: u64) -> Self {
-        Self {
-            tick_duration_ms: tick_duration_ms.max(1),
-            max_catchup_ticks: max_catchup_ticks.max(1),
-            last_wall_ms: start_wall_ms,
-            remainder_ms: 0,
-        }
-    }
-
     /// Strict constructor rejecting zero `tick_duration_ms` or `max_catchup_ticks`.
-    pub fn try_new(
+    /// Legacy `0 -> 1` translation belongs in `xingshu-mod-bridge`, not in core.
+    pub fn new(
         tick_duration_ms: u64,
         max_catchup_ticks: u64,
         start_wall_ms: u64,

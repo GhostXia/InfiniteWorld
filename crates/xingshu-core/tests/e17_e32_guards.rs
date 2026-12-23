@@ -2,7 +2,7 @@ use xingshu_core::{CascadeGuard, TimeBridge};
 
 #[test]
 fn e17_wall_clock_rollback_and_bounded_catchup() {
-    let mut tb = TimeBridge::new(1000, 5, 10_000);
+    let mut tb = TimeBridge::new(1000, 5, 10_000).unwrap();
 
     // Normal forward advance: 2.4s -> 2 ticks, 400ms remainder kept.
     assert_eq!(tb.poll(12_400), (2, false));
