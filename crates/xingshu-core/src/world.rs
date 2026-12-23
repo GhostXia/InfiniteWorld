@@ -72,6 +72,7 @@ pub struct World {
     rng: DeterministicRng,
     entities: BTreeMap<EntityId, EntityRecord>,
     control_tokens: BTreeMap<ActorId, ControlToken>,
+    public_pools: BTreeSet<ActorId>,
     queue: BTreeMap<EventOrderKey, QueuedCommand>,
     cancelled_tasks: BTreeSet<u64>,
     receipts: BTreeMap<RequestKey, Receipt>,
@@ -91,6 +92,7 @@ impl World {
             rng,
             entities: BTreeMap::new(),
             control_tokens: BTreeMap::new(),
+            public_pools: BTreeSet::new(),
             queue: BTreeMap::new(),
             cancelled_tasks: BTreeSet::new(),
             receipts: BTreeMap::new(),
@@ -398,6 +400,21 @@ impl World {
         self.control_tokens.insert(actor, token);
     }
 
+    /// Explicitly mark an actor account as a claimable public pool for `ClaimLastUnit`.
+    /// Prevents players from draining arbitrary non-pool actor accounts via public actions.
+    pub fn register_public_pool(&mut self, pool: ActorId) {
+        self.public_pools.insert(pool);
+    }
+
+    /// Revoke public-pool status from an actor account.
+    pub fn unregister_public_pool(&mut self, pool: ActorId) {
+        self.public_pools.remove(&pool);
+    }
+
+    pub fn is_public_pool(&self, pool: ActorId) -> bool {
+        self.public_pools.contains(&pool)
+    }
+
     /// Query a previously recorded receipt by key (caller must check read authorization at protocol layer).
     pub fn receipt_for(&self, key: &RequestKey) -> Option<&Receipt> {
         self.receipts.get(key)
@@ -664,31 +681,39 @@ impl World {
                 pool_holder,
                 resource,
                 amount,
-            } => self
-                .ledger
-                .transfer(
-                    MutationMeta {
-                        event_seq,
-                        tick,
-                        reason: &LedgerReason::ClaimLastUnit,
-                        note: "claim_last_unit",
-                    },
-                    *pool_holder,
-                    cmd.actor_id,
-                    resource,
-                    *amount,
-                )
-                .map(|()| {
-                    // Record a deterministic authoritative draw linked to this event.
-                    let draw = self.rng.next_u64();
-                    (
-                        "claim_last_unit".to_string(),
-                        format!(
-                            "winner={} pool={} res={} amt={} draw={}",
-                            cmd.actor_id, pool_holder, resource, amount, draw
-                        ),
-                    )
-                }),
+            } => {
+                if *pool_holder != cmd.actor_id && !self.public_pools.contains(pool_holder) {
+                    Err(CoreError::new(
+                        ErrorCode::Unauthorized,
+                        format!("actor {} is not a registered public pool", pool_holder),
+                    ))
+                } else {
+                    self.ledger
+                        .transfer(
+                            MutationMeta {
+                                event_seq,
+                                tick,
+                                reason: &LedgerReason::ClaimLastUnit,
+                                note: "claim_last_unit",
+                            },
+                            *pool_holder,
+                            cmd.actor_id,
+                            resource,
+                            *amount,
+                        )
+                        .map(|()| {
+                            // Record a deterministic authoritative draw linked to this event.
+                            let draw = self.rng.next_u64();
+                            (
+                                "claim_last_unit".to_string(),
+                                format!(
+                                    "winner={} pool={} res={} amt={} draw={}",
+                                    cmd.actor_id, pool_holder, resource, amount, draw
+                                ),
+                            )
+                        })
+                }
+            }
             ActionPayload::SpawnEntity { entity_id, tag } => {
                 if self.entities.contains_key(entity_id) {
                     Err(CoreError::new(
@@ -716,8 +741,23 @@ impl World {
                 }
             }
             ActionPayload::CancelTask { task_id } => {
-                self.cancelled_tasks.insert(*task_id);
-                Ok(("cancel_task".to_string(), format!("task_id={}", task_id)))
+                match self.queue.values().find(|q| q.task_id == *task_id) {
+                    Some(q) if q.command.actor_id != cmd.actor_id => Err(CoreError::new(
+                        ErrorCode::Unauthorized,
+                        format!(
+                            "actor {} cannot cancel task {} owned by {}",
+                            cmd.actor_id, task_id, q.command.actor_id
+                        ),
+                    )),
+                    Some(_) => {
+                        self.cancelled_tasks.insert(*task_id);
+                        Ok(("cancel_task".to_string(), format!("task_id={}", task_id)))
+                    }
+                    None => Err(CoreError::new(
+                        ErrorCode::UnknownEntity,
+                        format!("queued task {} not found", task_id),
+                    )),
+                }
             }
             ActionPayload::TransferEntity { entity_id, to } => {
                 match self.entities.get_mut(entity_id) {
@@ -855,6 +895,11 @@ impl World {
         for (actor, tok) in &self.control_tokens {
             h.update_u64(actor.0);
             h.update_u64(tok.0);
+        }
+
+        h.update_u64(self.public_pools.len() as u64);
+        for pool in &self.public_pools {
+            h.update_u64(pool.0);
         }
 
         h.update_u64(self.queue.len() as u64);

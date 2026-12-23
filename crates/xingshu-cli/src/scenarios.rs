@@ -55,6 +55,7 @@ pub fn run_contention(reverse_enqueue: bool) -> (ScenarioResult, World) {
     let b = ActorId(2);
     let mut world = World::new_empty(WorldConfig::empty_default("m0-contention", 20261221));
     world.grant_control(pool, ControlToken(1));
+    world.register_public_pool(pool);
     world.grant_control(a, ControlToken(1));
     world.grant_control(b, ControlToken(1));
 

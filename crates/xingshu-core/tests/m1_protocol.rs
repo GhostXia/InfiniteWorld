@@ -79,14 +79,17 @@ fn e15_e29_delayed_event_not_skipped_by_later_immediate_event() {
         RequestId("imm-1".to_string()),
         WorldTick(1),
         0,
-        PublicAction::CancelTask { task_id: 999 },
+        PublicAction::SpawnEntity {
+            entity_id: xingshu_core::EntityId(77),
+            tag: "marker".to_string(),
+        },
     )
     .unwrap();
 
     // At tick 1, only the immediate event is visible.
     let b1 = subscribe(&w, &a1, &snap.cursor, 10).unwrap();
     assert_eq!(b1.events.len(), 1);
-    assert_eq!(b1.events[0].kind, "cancel_task");
+    assert_eq!(b1.events[0].kind, "spawn_entity");
 
     // At tick 10, the earlier-recorded delayed fact MUST still be delivered.
     w.step_to(WorldTick(10)).unwrap();

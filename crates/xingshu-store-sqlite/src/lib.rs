@@ -4,6 +4,7 @@
 //! atomic single-transaction commits of world events, idempotency receipts, and
 //! outbox records keyed by `(world_id, branch_id)`.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -13,7 +14,81 @@ use xingshu_core::{
     RequestId, RevealTick, VisibilityTarget, World, WorldId, WorldTick,
 };
 
-pub const STORE_SCHEMA_VERSION: u32 = 1;
+pub const STORE_SCHEMA_VERSION: u32 = 2;
+
+fn encode_visibility(v: &VisibilityTarget) -> String {
+    match v {
+        VisibilityTarget::Actor(a) => format!("actor:{}", a.0),
+        VisibilityTarget::Group(ids) => {
+            let joined = ids
+                .iter()
+                .map(|a| a.0.to_string())
+                .collect::<Vec<_>>()
+                .join(",");
+            format!("group:{joined}")
+        }
+        VisibilityTarget::Public => "public".to_string(),
+    }
+}
+
+fn decode_visibility(raw: &str, fallback_actor: ActorId) -> VisibilityTarget {
+    if raw == "public" {
+        return VisibilityTarget::Public;
+    }
+    if let Some(rest) = raw.strip_prefix("actor:")
+        && let Ok(id) = rest.parse::<u64>()
+    {
+        return VisibilityTarget::Actor(ActorId(id));
+    }
+    if let Some(rest) = raw.strip_prefix("group:") {
+        let mut set = BTreeSet::new();
+        for part in rest.split(',').filter(|s| !s.is_empty()) {
+            if let Ok(id) = part.parse::<u64>() {
+                set.insert(ActorId(id));
+            }
+        }
+        return VisibilityTarget::Group(set);
+    }
+    VisibilityTarget::Actor(fallback_actor)
+}
+
+fn encode_meta(meta: &BTreeMap<String, String>) -> String {
+    let mut out = String::new();
+    for (k, v) in meta {
+        out.push_str(&format!("{}:{}{}:{}", k.len(), k, v.len(), v));
+    }
+    out
+}
+
+fn decode_meta(raw: &str) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let mut rest = raw;
+    while !rest.is_empty() {
+        let Some((klen_s, after_klen)) = rest.split_once(':') else {
+            break;
+        };
+        let Ok(klen) = klen_s.parse::<usize>() else {
+            break;
+        };
+        if after_klen.len() < klen {
+            break;
+        }
+        let (k, after_k) = after_klen.split_at(klen);
+        let Some((vlen_s, after_vlen)) = after_k.split_once(':') else {
+            break;
+        };
+        let Ok(vlen) = vlen_s.parse::<usize>() else {
+            break;
+        };
+        if after_vlen.len() < vlen {
+            break;
+        }
+        let (v, next) = after_vlen.split_at(vlen);
+        out.insert(k.to_string(), v.to_string());
+        rest = next;
+    }
+    out
+}
 
 fn db_err(ctx: &str, e: impl std::fmt::Display) -> CoreError {
     CoreError::new(ErrorCode::InvalidInput, format!("{ctx}: {e}"))
@@ -75,6 +150,13 @@ impl SqliteWorldStore {
                     world_tick      INTEGER NOT NULL DEFAULT 0,
                     state_digest    TEXT NOT NULL DEFAULT ''
                 );
+                CREATE TABLE IF NOT EXISTS world_meta (
+                    world_id     TEXT NOT NULL,
+                    branch_id    TEXT NOT NULL,
+                    world_tick   INTEGER NOT NULL DEFAULT 0,
+                    state_digest TEXT NOT NULL DEFAULT '',
+                    PRIMARY KEY (world_id, branch_id)
+                );
                 CREATE TABLE IF NOT EXISTS world_events (
                     world_id    TEXT NOT NULL,
                     branch_id   TEXT NOT NULL,
@@ -82,9 +164,12 @@ impl SqliteWorldStore {
                     world_tick  INTEGER NOT NULL,
                     reveal_tick INTEGER NOT NULL,
                     actor_id    INTEGER NOT NULL,
+                    visibility  TEXT NOT NULL DEFAULT '',
                     request_id  TEXT NOT NULL,
                     kind        TEXT NOT NULL,
                     detail      TEXT NOT NULL,
+                    meta_text   TEXT NOT NULL DEFAULT '',
+                    caused_by   INTEGER,
                     PRIMARY KEY (world_id, branch_id, event_seq)
                 );
                 CREATE TABLE IF NOT EXISTS command_receipts (
@@ -149,11 +234,22 @@ impl SqliteWorldStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|e| db_err("begin tx", e))?;
 
-        for ev in world.events() {
+        let last_seq: u64 = tx
+            .query_row(
+                "SELECT COALESCE(MAX(event_seq), 0) FROM world_events WHERE world_id = ?1 AND branch_id = ?2;",
+                params![cfg.world_id.0, cfg.branch_id.0],
+                |r| Ok(r.get::<_, i64>(0)? as u64),
+            )
+            .map_err(|e| db_err("query max event_seq", e))?;
+
+        for ev in world.events().iter().filter(|e| e.event_seq.0 > last_seq) {
+            let vis = encode_visibility(&ev.visibility);
+            let meta_s = encode_meta(&ev.meta);
+            let caused_by = ev.caused_by.map(|s| s.0 as i64);
             tx.execute(
-                "INSERT OR IGNORE INTO world_events
-                 (world_id, branch_id, event_seq, world_tick, reveal_tick, actor_id, request_id, kind, detail)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9);",
+                "INSERT INTO world_events
+                 (world_id, branch_id, event_seq, world_tick, reveal_tick, actor_id, visibility, request_id, kind, detail, meta_text, caused_by)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12);",
                 params![
                     cfg.world_id.0,
                     cfg.branch_id.0,
@@ -161,9 +257,12 @@ impl SqliteWorldStore {
                     ev.world_tick.0 as i64,
                     ev.reveal_tick.0 as i64,
                     ev.actor_id.0 as i64,
+                    vis,
                     ev.request_id.0,
                     ev.kind,
                     ev.detail,
+                    meta_s,
+                    caused_by,
                 ],
             )
             .map_err(|e| db_err("insert event", e))?;
@@ -197,6 +296,22 @@ impl SqliteWorldStore {
             .map_err(|e| db_err("insert receipt", e))?;
         }
 
+        let digest = world.state_digest();
+        tx.execute(
+            "INSERT INTO world_meta (world_id, branch_id, world_tick, state_digest)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(world_id, branch_id) DO UPDATE SET
+               world_tick = excluded.world_tick,
+               state_digest = excluded.state_digest;",
+            params![
+                cfg.world_id.0,
+                cfg.branch_id.0,
+                world.now().0 as i64,
+                digest,
+            ],
+        )
+        .map_err(|e| db_err("upsert world_meta", e))?;
+
         tx.execute(
             "UPDATE schema_meta
              SET world_id = ?1, branch_id = ?2, world_tick = ?3, state_digest = ?4
@@ -205,7 +320,7 @@ impl SqliteWorldStore {
                 cfg.world_id.0,
                 cfg.branch_id.0,
                 world.now().0 as i64,
-                world.state_digest(),
+                digest,
             ],
         )
         .map_err(|e| db_err("update meta", e))?;
@@ -223,7 +338,7 @@ impl SqliteWorldStore {
         let mut stmt = self
             .conn
             .prepare(
-                "SELECT event_seq, world_tick, reveal_tick, actor_id, request_id, kind, detail
+                "SELECT event_seq, world_tick, reveal_tick, actor_id, visibility, request_id, kind, detail, meta_text, caused_by
                  FROM world_events
                  WHERE world_id = ?1 AND branch_id = ?2
                  ORDER BY event_seq ASC;",
@@ -232,17 +347,20 @@ impl SqliteWorldStore {
         let rows = stmt
             .query_map(params![world_id.0, branch_id.0], |r| {
                 let actor_id = ActorId(r.get::<_, i64>(3)? as u64);
+                let vis_raw: String = r.get(4)?;
+                let meta_raw: String = r.get(8)?;
+                let caused_raw: Option<i64> = r.get(9)?;
                 Ok(BusinessEvent {
                     event_seq: EventSeq(r.get::<_, i64>(0)? as u64),
                     world_tick: WorldTick(r.get::<_, i64>(1)? as u64),
                     reveal_tick: RevealTick(r.get::<_, i64>(2)? as u64),
                     actor_id,
-                    visibility: VisibilityTarget::Actor(actor_id),
-                    request_id: RequestId(r.get(4)?),
-                    kind: r.get(5)?,
-                    detail: r.get(6)?,
-                    meta: std::collections::BTreeMap::new(),
-                    caused_by: None,
+                    visibility: decode_visibility(&vis_raw, actor_id),
+                    request_id: RequestId(r.get(5)?),
+                    kind: r.get(6)?,
+                    detail: r.get(7)?,
+                    meta: decode_meta(&meta_raw),
+                    caused_by: caused_raw.map(|v| EventSeq(v as u64)),
                 })
             })
             .map_err(|e| db_err("query load_events", e))?;
@@ -378,7 +496,22 @@ impl SqliteWorldStore {
         }
     }
 
-    /// Read persisted `(world_tick, state_digest)` from `schema_meta`.
+    /// Read persisted `(world_tick, state_digest)` for a specific `(world_id, branch_id)` (E14).
+    pub fn load_meta_digest_for(
+        &self,
+        world_id: &WorldId,
+        branch_id: &BranchId,
+    ) -> Result<(u64, String), CoreError> {
+        self.conn
+            .query_row(
+                "SELECT world_tick, state_digest FROM world_meta WHERE world_id = ?1 AND branch_id = ?2;",
+                params![world_id.0, branch_id.0],
+                |r| Ok((r.get::<_, i64>(0)? as u64, r.get::<_, String>(1)?)),
+            )
+            .map_err(|e| db_err("read world_meta digest", e))
+    }
+
+    /// Read the most recently committed `(world_tick, state_digest)` from `schema_meta`.
     pub fn load_meta_digest(&self) -> Result<(u64, String), CoreError> {
         self.conn
             .query_row(
@@ -390,10 +523,11 @@ impl SqliteWorldStore {
     }
 
     /// Verify that a replayed `World` matches the persisted tick, canonical digest,
-    /// and complete event trace stored in SQLite (E11, E20, E22 D2).
+    /// and complete event trace stored in SQLite (E11, E14, E20, E22 D2).
     pub fn verify_recovery(&self, replayed: &World) -> Result<(), CoreError> {
         let cfg = replayed.config();
-        let (saved_tick, saved_digest) = self.load_meta_digest()?;
+        let (saved_tick, saved_digest) =
+            self.load_meta_digest_for(&cfg.world_id, &cfg.branch_id)?;
         if replayed.now().0 != saved_tick {
             return Err(CoreError::new(
                 ErrorCode::InvalidInput,

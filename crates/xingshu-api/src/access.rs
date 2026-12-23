@@ -144,11 +144,54 @@ impl AccessControl {
                 message: "cannot delegate Owner role via AccessControl".into(),
             });
         }
+        if !grantor_is_owner && self.is_owner(target) {
+            return Err(ApiError {
+                code: ApiErrorCode::ForbiddenByPolicy,
+                message: "non-owner cannot modify an Owner's permissions".into(),
+            });
+        }
         if !grantor_is_owner && perm.can_delegate {
             return Err(ApiError {
                 code: ApiErrorCode::ForbiddenByPolicy,
                 message: "only Owner may grant delegation rights".into(),
             });
+        }
+        if !grantor_is_owner {
+            let g = self.grants.get(&grantor).ok_or_else(|| ApiError {
+                code: ApiErrorCode::ForbiddenByPolicy,
+                message: "missing grantor permission record".into(),
+            })?;
+            if (perm.can_read && !g.can_read)
+                || (perm.can_modify && !g.can_modify)
+                || (perm.visibility.see_balances && !g.visibility.see_balances)
+                || (perm.visibility.see_entities && !g.visibility.see_entities)
+                || (perm.visibility.see_events && !g.visibility.see_events)
+                || (perm.visibility.see_all_actors && !g.visibility.see_all_actors)
+            {
+                return Err(ApiError {
+                    code: ApiErrorCode::ForbiddenByPolicy,
+                    message: "cannot escalate permissions beyond grantor's own scope".into(),
+                });
+            }
+            if let Some(allowed) = &g.visibility.allowed_resources {
+                match &perm.visibility.allowed_resources {
+                    None => {
+                        return Err(ApiError {
+                            code: ApiErrorCode::ForbiddenByPolicy,
+                            message: "cannot widen restricted resource visibility to all resources"
+                                .into(),
+                        });
+                    }
+                    Some(sub) if !sub.is_subset(allowed) => {
+                        return Err(ApiError {
+                            code: ApiErrorCode::ForbiddenByPolicy,
+                            message: "cannot grant visibility to resources outside grantor's scope"
+                                .into(),
+                        });
+                    }
+                    Some(_) => {}
+                }
+            }
         }
         self.grants.insert(target, perm);
         Ok(())

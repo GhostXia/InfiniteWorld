@@ -50,6 +50,7 @@ fn e08_e09_swap_enqueue_order_and_d1_replay_match() {
         let res = ResourceId("last_slot".to_string());
         let mut w = World::new_empty(WorldConfig::empty_default("w-tie", 2026));
         w.grant_control(ActorId(0), ControlToken(1));
+        w.register_public_pool(ActorId(0));
         w.grant_control(ActorId(1), ControlToken(1));
         w.grant_control(ActorId(2), ControlToken(1));
 

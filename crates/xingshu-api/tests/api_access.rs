@@ -91,3 +91,97 @@ fn owner_sees_all_and_delegates_read_modify_to_admin_and_player() {
         ApiErrorCode::ForbiddenByPolicy
     );
 }
+
+#[test]
+fn p0_4_readonly_delegating_admin_cannot_escalate_modify_or_visibility() {
+    let owner = ActorId(1);
+    let ro_admin = ActorId(2);
+    let target = ActorId(3);
+    let gold = ResourceId("gold".into());
+    let secret = ResourceId("secret".into());
+
+    let mut acl = AccessControl::new([owner]);
+
+    // Owner creates a read-only Admin limited to `gold`, with delegation enabled.
+    let mut ro_perm = ActorPermission::readonly(
+        UserRole::Admin,
+        VisibilityScope {
+            see_balances: true,
+            see_entities: false,
+            see_events: false,
+            see_all_actors: false,
+            allowed_resources: Some(BTreeSet::from([gold.clone()])),
+        },
+    );
+    ro_perm.can_delegate = true;
+    acl.set_permission(owner, ro_admin, ro_perm).unwrap();
+
+    // Escalation 1: cannot grant `can_modify = true` when grantor is read-only.
+    let try_write = ActorPermission::read_write(
+        UserRole::Player,
+        VisibilityScope {
+            see_balances: true,
+            see_entities: false,
+            see_events: false,
+            see_all_actors: false,
+            allowed_resources: Some(BTreeSet::from([gold.clone()])),
+        },
+    );
+    assert_eq!(
+        acl.set_permission(ro_admin, target, try_write)
+            .unwrap_err()
+            .code,
+        ApiErrorCode::ForbiddenByPolicy
+    );
+
+    // Escalation 2: cannot grant `see_all_actors = true` or `see_entities = true`.
+    let try_wide_vis = ActorPermission::readonly(
+        UserRole::Player,
+        VisibilityScope {
+            see_balances: true,
+            see_entities: true,
+            see_events: false,
+            see_all_actors: true,
+            allowed_resources: Some(BTreeSet::from([gold.clone()])),
+        },
+    );
+    assert_eq!(
+        acl.set_permission(ro_admin, target, try_wide_vis)
+            .unwrap_err()
+            .code,
+        ApiErrorCode::ForbiddenByPolicy
+    );
+
+    // Escalation 3: cannot widen `allowed_resources` to `None` or include `secret`.
+    let try_secret = ActorPermission::readonly(
+        UserRole::Player,
+        VisibilityScope {
+            see_balances: true,
+            see_entities: false,
+            see_events: false,
+            see_all_actors: false,
+            allowed_resources: Some(BTreeSet::from([gold.clone(), secret])),
+        },
+    );
+    assert_eq!(
+        acl.set_permission(ro_admin, target, try_secret)
+            .unwrap_err()
+            .code,
+        ApiErrorCode::ForbiddenByPolicy
+    );
+
+    // Legitimate sub-delegation within grantor's exact subset succeeds.
+    let valid_sub = ActorPermission::readonly(
+        UserRole::Player,
+        VisibilityScope {
+            see_balances: true,
+            see_entities: false,
+            see_events: false,
+            see_all_actors: false,
+            allowed_resources: Some(BTreeSet::from([gold])),
+        },
+    );
+    acl.set_permission(ro_admin, target, valid_sub).unwrap();
+    assert!(acl.can_read(target));
+    assert!(!acl.can_modify(target));
+}

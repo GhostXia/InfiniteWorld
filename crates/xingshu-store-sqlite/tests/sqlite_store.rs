@@ -254,3 +254,95 @@ fn e30_writer_lease_fences_out_stale_instance() {
 
     let _ = fs::remove_file(&db);
 }
+
+#[test]
+fn p0_3_multi_world_verify_recovery_and_lossless_event_fields() {
+    use std::collections::BTreeSet;
+    use xingshu_core::{RevealTick, VisibilityTarget};
+
+    let db = temp_db("p0_3_multi_world.db");
+    let mut store = SqliteWorldStore::open(&db).unwrap();
+
+    // World A records a custom action (populates `meta`) and a group fact with `caused_by`.
+    let mut w_a = World::new_empty(WorldConfig::empty_default("multi-a", 1));
+    w_a.grant_control(ActorId(1), ControlToken(1));
+    let r_a = w_a.submit_immediate(Command {
+        world_id: WorldId("multi-a".into()),
+        branch_id: BranchId("main".into()),
+        actor_id: ActorId(1),
+        control_token: ControlToken(1),
+        request_id: RequestId("a1".into()),
+        due_tick: WorldTick(1),
+        priority: 0,
+        payload: ActionPayload::Custom {
+            mod_id: "mod:test".into(),
+            op: "say:hi".into(),
+            payload: "k=1,v:2".into(),
+        },
+    });
+    let seq1 = r_a.event_seq;
+    let group_vis = VisibilityTarget::Group(BTreeSet::from([ActorId(1), ActorId(2)]));
+    w_a.record_scoped_fact_caused(
+        ActorId(1),
+        group_vis.clone(),
+        RevealTick(5),
+        "rumor",
+        "group_secret",
+        Some(seq1),
+    );
+    store.commit_atomic(&w_a, &[r_a]).unwrap();
+
+    // World B commits to the SAME database; must NOT clobber World A's digest/tick.
+    let mut cfg_b = WorldConfig::empty_default("multi-b", 2);
+    cfg_b.branch_id = BranchId("beta".into());
+    let mut w_b = World::new_empty(cfg_b);
+    w_b.grant_control(ActorId(1), ControlToken(1));
+    let r_b = w_b.submit_immediate(Command {
+        world_id: WorldId("multi-b".into()),
+        branch_id: BranchId("beta".into()),
+        actor_id: ActorId(1),
+        control_token: ControlToken(1),
+        request_id: RequestId("b1".into()),
+        due_tick: WorldTick(3),
+        priority: 0,
+        payload: ActionPayload::Mint {
+            to: ActorId(1),
+            resource: ResourceId("gold".into()),
+            amount: 42,
+        },
+    });
+    store.commit_atomic(&w_b, &[r_b]).unwrap();
+
+    // Incremental second commit on World A appends only new events cleanly.
+    w_a.record_scoped_fact(
+        ActorId(1),
+        VisibilityTarget::Public,
+        RevealTick(6),
+        "announce",
+        "hello",
+    );
+    store.commit_atomic(&w_a, &[]).unwrap();
+
+    // Both worlds independently pass `verify_recovery` in the shared DB!
+    store.verify_recovery(&w_a).unwrap();
+    store.verify_recovery(&w_b).unwrap();
+
+    // Lossless round-trip of `meta`, `visibility`, and `caused_by`.
+    let loaded_a = store
+        .load_events(&WorldId("multi-a".into()), &BranchId("main".into()))
+        .unwrap();
+    assert_eq!(loaded_a.len(), 3);
+    assert_eq!(
+        loaded_a[0].meta.get("mod_id").map(String::as_str),
+        Some("mod:test")
+    );
+    assert_eq!(
+        loaded_a[0].meta.get("payload").map(String::as_str),
+        Some("k=1,v:2")
+    );
+    assert_eq!(loaded_a[1].visibility, group_vis);
+    assert_eq!(loaded_a[1].caused_by, Some(seq1));
+    assert_eq!(loaded_a[2].visibility, VisibilityTarget::Public);
+
+    let _ = fs::remove_file(&db);
+}
