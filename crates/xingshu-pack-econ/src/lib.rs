@@ -8,6 +8,10 @@
 //!
 //! Decoupled from `xingshu-core` (E18, R19).
 
+pub mod mod_adapter;
+
+pub use mod_adapter::EconMod;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use xingshu_core::{ActorId, CoreError, ErrorCode};

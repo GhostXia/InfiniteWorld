@@ -8,3 +8,7 @@ publish.workspace = true
 
 [dependencies]
 xingshu-core = { path = "../xingshu-core" }
+
+[dev-dependencies]
+xingshu-pack-farm = { path = "../xingshu-pack-farm" }
+xingshu-pack-econ = { path = "../xingshu-pack-econ" }

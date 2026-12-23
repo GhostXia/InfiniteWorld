@@ -317,6 +317,8 @@ name = "xingshu-mod-demo"
 version = "0.1.0"
 dependencies = [
  "xingshu-core",
+ "xingshu-pack-econ",
+ "xingshu-pack-farm",
 ]
 
 [[package]]
