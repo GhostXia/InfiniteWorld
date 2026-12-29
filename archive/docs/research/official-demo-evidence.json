@@ -1,0 +1,34 @@
+{
+  "repository": "godotengine/godot-demo-projects",
+  "attempted_branch": "4.7",
+  "branch_result": "HTTP 404; not assumed available",
+  "release_tag": "4.7-6ad6167",
+  "files": [
+    {
+      "path": "2d/dodge_the_creeps/hud.gd",
+      "url": "https://raw.githubusercontent.com/godotengine/godot-demo-projects/4.7-6ad6167/2d/dodge_the_creeps/hud.gd"
+    },
+    {
+      "path": "2d/dodge_the_creeps/main.gd",
+      "url": "https://raw.githubusercontent.com/godotengine/godot-demo-projects/4.7-6ad6167/2d/dodge_the_creeps/main.gd"
+    },
+    {
+      "path": "2d/dodge_the_creeps/mob.gd",
+      "url": "https://raw.githubusercontent.com/godotengine/godot-demo-projects/4.7-6ad6167/2d/dodge_the_creeps/mob.gd"
+    },
+    {
+      "path": "2d/dodge_the_creeps/player.gd",
+      "url": "https://raw.githubusercontent.com/godotengine/godot-demo-projects/4.7-6ad6167/2d/dodge_the_creeps/player.gd"
+    },
+    {
+      "path": "2d/dodge_the_creeps/project.godot",
+      "url": "https://raw.githubusercontent.com/godotengine/godot-demo-projects/4.7-6ad6167/2d/dodge_the_creeps/project.godot"
+    }
+  ],
+  "release_url": "https://github.com/godotengine/godot-demo-projects/releases/tag/4.7-6ad6167",
+  "target_commitish": "master",
+  "tree_sha": "6ad6167e0577fe3622c18546138f456b107ce93c",
+  "other_relevant_paths": [
+    "2d/skeleton/project.godot"
+  ]
+}

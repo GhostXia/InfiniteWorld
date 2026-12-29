@@ -1,0 +1,123 @@
+{
+  "checked_on": "2026-11-08",
+  "repositories": [
+    {
+      "repository": "godotengine/godot-demo-projects",
+      "url": "https://github.com/godotengine/godot-demo-projects",
+      "description": "Demonstration and Template Projects",
+      "default_branch": "master",
+      "head_sha": "b761b4cd5718a7118f2c95eb55f181d0a5f004f1",
+      "head_commit_date": "2026-10-08T09:25:44Z",
+      "archived": false,
+      "license_api": "MIT",
+      "latest_release": {
+        "tag": "4.7-6ad6167",
+        "published_at": "2026-07-07T18:54:51Z",
+        "url": "https://github.com/godotengine/godot-demo-projects/releases/tag/4.7-6ad6167"
+      }
+    },
+    {
+      "repository": "Maaack/Godot-Minimal-Game-Template",
+      "url": "https://github.com/Maaack/Godot-Minimal-Game-Template",
+      "description": "Minimal godot template with a main menu, options menus, pause menu, credits, extra tools, and an example game scene.",
+      "default_branch": "main",
+      "head_sha": "c94781cec2763297d77869ee1b34b2e5e368f6e6",
+      "head_commit_date": "2026-10-29T21:39:11Z",
+      "archived": false,
+      "license_api": "MIT",
+      "latest_release": {
+        "tag": "v1.7.1",
+        "published_at": "2026-10-29T21:39:51Z",
+        "url": "https://github.com/Maaack/Godot-Minimal-Game-Template/releases/tag/v1.7.1"
+      }
+    },
+    {
+      "repository": "Maaack/Godot-Game-Template",
+      "url": "https://github.com/Maaack/Godot-Game-Template",
+      "description": "Godot template with a main menu, options menus, pause menu, credits, scene loader, extra tools, and an example game scene.",
+      "default_branch": "main",
+      "head_sha": "5cc611f7dfcd1850f0f5877c8315dd59a0388938",
+      "head_commit_date": "2026-10-29T04:54:40Z",
+      "archived": false,
+      "license_api": "MIT",
+      "latest_release": {
+        "tag": "v1.7.1",
+        "published_at": "2026-10-29T04:56:10Z",
+        "url": "https://github.com/Maaack/Godot-Game-Template/releases/tag/v1.7.1"
+      }
+    },
+    {
+      "repository": "ramokz/phantom-camera",
+      "url": "https://github.com/ramokz/phantom-camera",
+      "description": "A Camera addon for Godot 4. Inspired by Cinemachine. ",
+      "default_branch": "main",
+      "head_sha": "9874dfe6882724362ee10b15788f7811beb6371a",
+      "head_commit_date": "2026-10-21T18:23:04Z",
+      "archived": false,
+      "license_api": "MIT",
+      "latest_release": {
+        "tag": "v0.11.0.4",
+        "published_at": "2026-10-27T21:08:59Z",
+        "url": "https://github.com/ramokz/phantom-camera/releases/tag/v0.11.0.4"
+      }
+    },
+    {
+      "repository": "Orama-Interactive/Pixelorama",
+      "url": "https://github.com/Orama-Interactive/Pixelorama",
+      "description": "Unleash your creativity with Pixelorama, a powerful and accessible open-source pixel art multitool. Whether you want to create sprites, tiles, animations, or just express yourself in the language of pixel art, this software will realize your pixel-perfect dreams with a vast toolbox of features. Available on Windows, Linux, macOS and the Web!",
+      "default_branch": "master",
+      "head_sha": "5b2ebf516eb084d1973078310f9b37e37ba0e0c6",
+      "head_commit_date": "2026-11-06T22:32:44Z",
+      "archived": false,
+      "license_api": "MIT",
+      "latest_release": {
+        "tag": "v1.2.4",
+        "published_at": "2026-11-03T16:42:49Z",
+        "url": "https://github.com/Orama-Interactive/Pixelorama/releases/tag/v1.2.4"
+      }
+    },
+    {
+      "repository": "GodotModding/godot-mod-loader",
+      "url": "https://github.com/GodotModding/godot-mod-loader",
+      "description": "A general purpose mod loader for GDScript based Godot Games [3.x/4.x]",
+      "default_branch": "4.x-dev",
+      "head_sha": "2fbf7b0671aec9e1999617055e40c275214d3ae9",
+      "head_commit_date": "2026-08-21T20:11:11Z",
+      "archived": false,
+      "license_api": "CC0-1.0",
+      "latest_release": {
+        "tag": "v7.0.1",
+        "published_at": "2025-06-11T17:46:52Z",
+        "url": "https://github.com/GodotModding/godot-mod-loader/releases/tag/v7.0.1"
+      }
+    },
+    {
+      "repository": "gdquest-demos/godot-4-3d-third-person-controller",
+      "url": "https://github.com/gdquest-demos/godot-4-3d-third-person-controller",
+      "description": "Godot 4 demo with a plug-and-play 3D Third-Person Shooter (TPS) character controller inspired by games like Ratchet and Clank.",
+      "default_branch": "main",
+      "head_sha": "b3bd6e81084f568be8aa44a69a0c2b1e52e806b3",
+      "head_commit_date": "2026-08-15T05:27:34Z",
+      "archived": false,
+      "license_api": "NOASSERTION",
+      "latest_release": {
+        "tag": "0.1.0",
+        "published_at": "2022-12-24T17:48:04Z",
+        "url": "https://github.com/gdquest-demos/godot-4-3d-third-person-controller/releases/tag/0.1.0"
+      }
+    },
+    {
+      "repository": "spritesheetbuilder/sprite-atlas-importer",
+      "url": "https://github.com/spritesheetbuilder/sprite-atlas-importer",
+      "description": "Godot 4 editor plugin: import Phaser/TexturePacker JSON, Unity .frames.json or Sparrow XML sprite atlases into a SpriteFrames resource.",
+      "default_branch": "main",
+      "head_sha": "b37c04360692608d1792495f7f9de2dd4d9fe483",
+      "head_commit_date": "2026-09-26T14:43:13Z",
+      "archived": false,
+      "license_api": "MIT",
+      "latest_release": {
+        "unavailable": "HTTP Error 404: Not Found"
+      }
+    }
+  ]
+}

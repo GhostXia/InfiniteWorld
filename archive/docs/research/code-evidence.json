@@ -1,0 +1,69 @@
+[
+  {
+    "repository": "godotengine/godot-demo-projects",
+    "error": "HTTP Error 404: Not Found"
+  },
+  {
+    "repository": "Maaack/Godot-Minimal-Game-Template",
+    "tree_sha": "c94781cec2763297d77869ee1b34b2e5e368f6e6",
+    "ref": "c94781cec2763297d77869ee1b34b2e5e368f6e6",
+    "files": [
+      {
+        "path": "ATTRIBUTION.md",
+        "url": "https://raw.githubusercontent.com/Maaack/Godot-Minimal-Game-Template/c94781cec2763297d77869ee1b34b2e5e368f6e6/ATTRIBUTION.md"
+      },
+      {
+        "path": "addons/maaacks_game_template/ATTRIBUTION.md",
+        "url": "https://raw.githubusercontent.com/Maaack/Godot-Minimal-Game-Template/c94781cec2763297d77869ee1b34b2e5e368f6e6/addons/maaacks_game_template/ATTRIBUTION.md"
+      },
+      {
+        "path": "addons/maaacks_game_template/base/nodes/menus/main_menu/main_menu.gd",
+        "url": "https://raw.githubusercontent.com/Maaack/Godot-Minimal-Game-Template/c94781cec2763297d77869ee1b34b2e5e368f6e6/addons/maaacks_game_template/base/nodes/menus/main_menu/main_menu.gd"
+      },
+      {
+        "path": "addons/maaacks_game_template/examples/scenes/menus/main_menu/main_menu.gd",
+        "url": "https://raw.githubusercontent.com/Maaack/Godot-Minimal-Game-Template/c94781cec2763297d77869ee1b34b2e5e368f6e6/addons/maaacks_game_template/examples/scenes/menus/main_menu/main_menu.gd"
+      },
+      {
+        "path": "addons/maaacks_game_template/plugin.cfg",
+        "url": "https://raw.githubusercontent.com/Maaack/Godot-Minimal-Game-Template/c94781cec2763297d77869ee1b34b2e5e368f6e6/addons/maaacks_game_template/plugin.cfg"
+      }
+    ]
+  },
+  {
+    "repository": "ramokz/phantom-camera",
+    "tree_sha": "9874dfe6882724362ee10b15788f7811beb6371a",
+    "ref": "9874dfe6882724362ee10b15788f7811beb6371a",
+    "files": [
+      {
+        "path": "addons/phantom_camera/plugin.cfg",
+        "url": "https://raw.githubusercontent.com/ramokz/phantom-camera/9874dfe6882724362ee10b15788f7811beb6371a/addons/phantom_camera/plugin.cfg"
+      }
+    ]
+  },
+  {
+    "repository": "gdquest-demos/godot-4-3d-third-person-controller",
+    "tree_sha": "b3bd6e81084f568be8aa44a69a0c2b1e52e806b3",
+    "ref": "b3bd6e81084f568be8aa44a69a0c2b1e52e806b3",
+    "files": []
+  },
+  {
+    "repository": "spritesheetbuilder/sprite-atlas-importer",
+    "tree_sha": "b37c04360692608d1792495f7f9de2dd4d9fe483",
+    "ref": "b37c04360692608d1792495f7f9de2dd4d9fe483",
+    "files": [
+      {
+        "path": "addons/sprite_atlas_importer/atlas_importer.gd",
+        "url": "https://raw.githubusercontent.com/spritesheetbuilder/sprite-atlas-importer/b37c04360692608d1792495f7f9de2dd4d9fe483/addons/sprite_atlas_importer/atlas_importer.gd"
+      },
+      {
+        "path": "addons/sprite_atlas_importer/plugin.cfg",
+        "url": "https://raw.githubusercontent.com/spritesheetbuilder/sprite-atlas-importer/b37c04360692608d1792495f7f9de2dd4d9fe483/addons/sprite_atlas_importer/plugin.cfg"
+      },
+      {
+        "path": "addons/sprite_atlas_importer/plugin.gd",
+        "url": "https://raw.githubusercontent.com/spritesheetbuilder/sprite-atlas-importer/b37c04360692608d1792495f7f9de2dd4d9fe483/addons/sprite_atlas_importer/plugin.gd"
+      }
+    ]
+  }
+]

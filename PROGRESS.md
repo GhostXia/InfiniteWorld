@@ -1,5 +1,7 @@
 # 星枢开发进度
 
+> **历史资料补录**　[公开副本与删节说明](archive/README.md) 收录 57 份早期文件。仅补充档案，未更改送验实现或验收结论。
+
 > **2026-12-26 项目归档**　项目已停止开发，以下记录保留供历史查阅。原有计划和整改建议均已暂停。项目状态以 [README](README.md) 和独立验收报告为准。
 
 > **2026-12-26 独立验收 · 退回整改**　验收本地 `27c09b9..f0a4d65`。原测试 95/95 通过，另行隔离复验的 12 项反例均失败。公开裁决、待执行查重、信息隔离、金库授权、备份恢复与写者接管存在阻断项。M0–M9 整体及正式持久化尚未通过验收。见[验收报告、E01–E32 状态与复现用例](docs/acceptance-f0a4d65/README.md)。本次仅验收，未改实现。待明确授权后整改并复验。
@@ -67,7 +69,7 @@ cargo run --release --offline --bin xingshu -- bench
 
 - **格式与静态检查**：`cargo fmt` 与 `clippy -D warnings` 全部通过（**零警告**）。
 - **测试总计**：**95/95 通过**（18 个 crate：`xingshu-core` 36 + `xingshu-cli` 1 + `xingshu-api` 6 + `xingshu-mcp` 1 + `xingshu-mod-demo` 13 + `xingshu-pack-market` 4 + `xingshu-mod-diag` 1 + `xingshu-mod-map` 3 + `xingshu-mod-bridge` 3 + `xingshu-pack-farm` 5 + `xingshu-agent` 2 + `xingshu-pack-factory` 4 + `xingshu-pack-econ` 5 + `xingshu-pack-recipe` 1 + `xingshu-pack-contract` 2 + `xingshu-pack-intel` 1 + `xingshu-pack-flow` 1 + `xingshu-store-sqlite` 6）。
-- **跨盘纯英文迁移与丢弃缓存重建（E01 / E02 / E04 / E05）**：已将源码与 `Cargo.lock` 复制到 `D:\temp\xingshu_e01_mig`（不含 `target/`），从子目录 `crates\xingshu-cli` 执行 `pwsh -File ../../scripts/check.ps1` 全部离线通过，7 组 M0 回放摘要逐位一致。
+- **跨盘纯英文迁移与丢弃缓存重建（E01 / E02 / E04 / E05）**：已将源码与 `Cargo.lock` 复制到 `xingshu_e01_mig`（不含 `target/`），从子目录 `crates\xingshu-cli` 执行 `pwsh -File ../../scripts/check.ps1` 全部离线通过，7 组 M0 回放摘要逐位一致。
 - **E18 解耦复验**：仅编译测试 `xingshu-core` + `xingshu-cli`（18/18 通过），完全不依赖农田、工厂、经济或自主角色包。
 - **M7 Benchmark-001（Release 单机核心单步基准，非联网承载承诺）**：
   - `10` actors / `10` events：`0.094 ms`
@@ -98,7 +100,7 @@ cargo run --release --offline --bin xingshu -- bench
 | 通过（M1） | E28 | `PublicAction` 与 `describe` 不暴露 `mint`/改钟/读档/全知查询/代码执行 |
 | 通过（M1 内存） | E29 | 快照后插入不漏、错配游标返回 `resync_required`、撤权后旧流失效 |
 | 待下一次接手验证 | E19 | 已更新本交接文档，待独立接手核对 |
-| 通过（纯英文/跨盘） | E01, E02, E04 | 已在无 `target/` 缓存下跨盘迁移至 `D:\temp\xingshu_e01_mig` 并离线通过全部 38 项测试与 7 组回放（按用户决策不做非英文目录支持） |
+| 通过（纯英文/跨盘） | E01, E02, E04 | 已在无 `target/` 缓存下跨盘迁移至 `xingshu_e01_mig` 并离线通过全部 38 项测试与 7 组回放（按用户决策不做非英文目录支持） |
 | 通过（E27） | E27 | `rules.rs` 与 `e27_rules.rs` 验证规则生效点与在途义务锁定旧版本 |
 | 通过（基础） | E12, E14 | 验证可恢复备份校验与多世界/分支隔离；正式旧版本→新版本 Schema 迁移脚本待首次升版时补充 |
 | 通过（E17 / E32） | E17, E32 | `TimeBridge` 防时钟回拨与有界追赶；`CascadeGuard` 按深度/单刻预算熔断并支持显式恢复 |

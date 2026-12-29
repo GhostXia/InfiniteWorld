@@ -1,0 +1,130 @@
+[
+  {
+    "repository": "godotengine/godot-demo-projects",
+    "sha": "b761b4cd5718a7118f2c95eb55f181d0a5f004f1",
+    "files": {
+      "readme": {
+        "path": "README.md",
+        "url": "https://raw.githubusercontent.com/godotengine/godot-demo-projects/b761b4cd5718a7118f2c95eb55f181d0a5f004f1/README.md"
+      },
+      "license": {
+        "path": "LICENSE.md",
+        "url": "https://raw.githubusercontent.com/godotengine/godot-demo-projects/b761b4cd5718a7118f2c95eb55f181d0a5f004f1/LICENSE.md"
+      }
+    }
+  },
+  {
+    "repository": "Maaack/Godot-Minimal-Game-Template",
+    "sha": "c94781cec2763297d77869ee1b34b2e5e368f6e6",
+    "files": {
+      "readme": {
+        "path": "README.md",
+        "url": "https://raw.githubusercontent.com/Maaack/Godot-Minimal-Game-Template/c94781cec2763297d77869ee1b34b2e5e368f6e6/README.md"
+      },
+      "license": {
+        "path": "LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/Maaack/Godot-Minimal-Game-Template/c94781cec2763297d77869ee1b34b2e5e368f6e6/LICENSE.txt"
+      },
+      "project": {
+        "path": "project.godot",
+        "url": "https://raw.githubusercontent.com/Maaack/Godot-Minimal-Game-Template/c94781cec2763297d77869ee1b34b2e5e368f6e6/project.godot"
+      }
+    }
+  },
+  {
+    "repository": "Maaack/Godot-Game-Template",
+    "sha": "5cc611f7dfcd1850f0f5877c8315dd59a0388938",
+    "files": {
+      "readme": {
+        "path": "README.md",
+        "url": "https://raw.githubusercontent.com/Maaack/Godot-Game-Template/5cc611f7dfcd1850f0f5877c8315dd59a0388938/README.md"
+      },
+      "license": {
+        "path": "LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/Maaack/Godot-Game-Template/5cc611f7dfcd1850f0f5877c8315dd59a0388938/LICENSE.txt"
+      },
+      "project": {
+        "path": "project.godot",
+        "url": "https://raw.githubusercontent.com/Maaack/Godot-Game-Template/5cc611f7dfcd1850f0f5877c8315dd59a0388938/project.godot"
+      }
+    }
+  },
+  {
+    "repository": "ramokz/phantom-camera",
+    "sha": "9874dfe6882724362ee10b15788f7811beb6371a",
+    "files": {
+      "readme": {
+        "path": "README.md",
+        "url": "https://raw.githubusercontent.com/ramokz/phantom-camera/9874dfe6882724362ee10b15788f7811beb6371a/README.md"
+      },
+      "license": {
+        "path": "LICENSE",
+        "url": "https://raw.githubusercontent.com/ramokz/phantom-camera/9874dfe6882724362ee10b15788f7811beb6371a/LICENSE"
+      }
+    }
+  },
+  {
+    "repository": "Orama-Interactive/Pixelorama",
+    "sha": "5b2ebf516eb084d1973078310f9b37e37ba0e0c6",
+    "files": {
+      "readme": {
+        "path": "README.md",
+        "url": "https://raw.githubusercontent.com/Orama-Interactive/Pixelorama/5b2ebf516eb084d1973078310f9b37e37ba0e0c6/README.md"
+      },
+      "license": {
+        "path": "LICENSE",
+        "url": "https://raw.githubusercontent.com/Orama-Interactive/Pixelorama/5b2ebf516eb084d1973078310f9b37e37ba0e0c6/LICENSE"
+      },
+      "project": {
+        "path": "project.godot",
+        "url": "https://raw.githubusercontent.com/Orama-Interactive/Pixelorama/5b2ebf516eb084d1973078310f9b37e37ba0e0c6/project.godot"
+      }
+    }
+  },
+  {
+    "repository": "GodotModding/godot-mod-loader",
+    "sha": "2fbf7b0671aec9e1999617055e40c275214d3ae9",
+    "files": {
+      "readme": {
+        "path": "README.md",
+        "url": "https://raw.githubusercontent.com/GodotModding/godot-mod-loader/2fbf7b0671aec9e1999617055e40c275214d3ae9/README.md"
+      },
+      "license": {
+        "path": "LICENSE",
+        "url": "https://raw.githubusercontent.com/GodotModding/godot-mod-loader/2fbf7b0671aec9e1999617055e40c275214d3ae9/LICENSE"
+      },
+      "project": {
+        "path": "project.godot",
+        "url": "https://raw.githubusercontent.com/GodotModding/godot-mod-loader/2fbf7b0671aec9e1999617055e40c275214d3ae9/project.godot"
+      }
+    }
+  },
+  {
+    "repository": "gdquest-demos/godot-4-3d-third-person-controller",
+    "sha": "b3bd6e81084f568be8aa44a69a0c2b1e52e806b3",
+    "files": {
+      "license": {
+        "path": "LICENSE",
+        "url": "https://raw.githubusercontent.com/gdquest-demos/godot-4-3d-third-person-controller/b3bd6e81084f568be8aa44a69a0c2b1e52e806b3/LICENSE"
+      },
+      "project": {
+        "path": "project.godot",
+        "url": "https://raw.githubusercontent.com/gdquest-demos/godot-4-3d-third-person-controller/b3bd6e81084f568be8aa44a69a0c2b1e52e806b3/project.godot"
+      }
+    }
+  },
+  {
+    "repository": "spritesheetbuilder/sprite-atlas-importer",
+    "sha": "b37c04360692608d1792495f7f9de2dd4d9fe483",
+    "files": {
+      "readme": {
+        "path": "README.md",
+        "url": "https://raw.githubusercontent.com/spritesheetbuilder/sprite-atlas-importer/b37c04360692608d1792495f7f9de2dd4d9fe483/README.md"
+      },
+      "license": {
+        "path": "LICENSE",
+        "url": "https://raw.githubusercontent.com/spritesheetbuilder/sprite-atlas-importer/b37c04360692608d1792495f7f9de2dd4d9fe483/LICENSE"
+      }
+    }
+  }
+]

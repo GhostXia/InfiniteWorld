@@ -1,0 +1,649 @@
+{
+  "title": "v0.4 候选研究 · 角色抽样与世界观察",
+  "scope": "同一操作者的 11 个角色，非独立玩家。公开版仅留世界与市场观察，移除个人记录及组织详情。",
+  "fields": {
+    "pools": "每行依次为现场名称、stock、max、next_unit_sec；null 表示未返回倒计时。名称仅用于观察时点内匹配。",
+    "routePreview": "同一目标青岚药谷，风险行数不等于风险概率。",
+    "designPreviews": "创法难度预览，不消耗材料。",
+    "peopleRows": "现场第一页返回行数，并非总人口。",
+    "unbound": "stonesTotal - starterBound，未核查其他支用限制。",
+    "market": "每批按契约 ID 去重，open 状态；品种数组为条数、最小和最大报价值（报价字段除以数量，不代表成交价）。num_top 为前五个创建者的条数合计。"
+  },
+  "poolRechecks": [
+    [
+      {
+        "t": "2026-12-20T00:51:44+08:00",
+        "zone": "星枢坊市",
+        "pools": [
+          [
+            "纸坊余纸",
+            0,
+            12,
+            438
+          ],
+          [
+            "坊市老茶树",
+            1,
+            6,
+            null
+          ]
+        ]
+      },
+      {
+        "t": "2026-12-20T00:51:45+08:00",
+        "zone": "沉星渡口",
+        "pools": [
+          [
+            "沉舟铁钉",
+            0,
+            12,
+            88
+          ],
+          [
+            "渡口旧符纸",
+            0,
+            18,
+            12
+          ],
+          [
+            "星枢摇月灵圃·药圃",
+            0,
+            5,
+            null
+          ]
+        ]
+      },
+      {
+        "t": "2026-12-20T00:51:47+08:00",
+        "zone": "灵溪小镇",
+        "pools": [
+          [
+            "医庐药畦",
+            1,
+            8,
+            null
+          ],
+          [
+            "溪畔茶篱",
+            0,
+            8,
+            10
+          ],
+          [
+            "晚霞青禾圃·药圃",
+            0,
+            5,
+            null
+          ],
+          [
+            "橘井小筑·药圃",
+            4,
+            5,
+            null
+          ],
+          [
+            "听雨灵茶圃·药圃",
+            3,
+            5,
+            null
+          ],
+          [
+            "角色18灵田药圃·药圃",
+            5,
+            5,
+            null
+          ]
+        ]
+      },
+      {
+        "t": "2026-12-20T00:51:48+08:00",
+        "zone": "西风驿镇",
+        "pools": [
+          [
+            "驿站废铁堆",
+            1,
+            8,
+            null
+          ],
+          [
+            "车行边角木",
+            0,
+            8,
+            186
+          ],
+          [
+            "青禾圃·药圃",
+            0,
+            5,
+            null
+          ],
+          [
+            "橘井听风圃·药圃",
+            2,
+            5,
+            null
+          ]
+        ]
+      }
+    ],
+    [
+      {
+        "t": "2026-12-20T00:53:01+08:00",
+        "zone": "星枢坊市",
+        "pools": [
+          [
+            "纸坊余纸",
+            0,
+            12,
+            366
+          ],
+          [
+            "坊市老茶树",
+            1,
+            6,
+            null
+          ]
+        ]
+      },
+      {
+        "t": "2026-12-20T00:53:03+08:00",
+        "zone": "沉星渡口",
+        "pools": [
+          [
+            "沉舟铁钉",
+            0,
+            12,
+            11
+          ],
+          [
+            "渡口旧符纸",
+            1,
+            18,
+            null
+          ],
+          [
+            "星枢摇月灵圃·药圃",
+            0,
+            5,
+            null
+          ]
+        ]
+      },
+      {
+        "t": "2026-12-20T00:53:04+08:00",
+        "zone": "灵溪小镇",
+        "pools": [
+          [
+            "医庐药畦",
+            1,
+            8,
+            null
+          ],
+          [
+            "溪畔茶篱",
+            1,
+            8,
+            null
+          ],
+          [
+            "晚霞青禾圃·药圃",
+            0,
+            5,
+            null
+          ],
+          [
+            "橘井小筑·药圃",
+            4,
+            5,
+            null
+          ],
+          [
+            "听雨灵茶圃·药圃",
+            3,
+            5,
+            null
+          ],
+          [
+            "角色18灵田药圃·药圃",
+            5,
+            5,
+            null
+          ]
+        ]
+      },
+      {
+        "t": "2026-12-20T00:53:06+08:00",
+        "zone": "西风驿镇",
+        "pools": [
+          [
+            "驿站废铁堆",
+            1,
+            8,
+            null
+          ],
+          [
+            "车行边角木",
+            0,
+            8,
+            107
+          ],
+          [
+            "青禾圃·药圃",
+            0,
+            5,
+            null
+          ],
+          [
+            "橘井听风圃·药圃",
+            2,
+            5,
+            null
+          ]
+        ]
+      }
+    ]
+  ],
+  "graph": [
+    {
+      "at": "2026-12-19T20:42+08:00",
+      "version": "0.9.2",
+      "zones": 50,
+      "edgeDirected": 216,
+      "oneWay": 0,
+      "ringDistribution": [
+        [
+          0,
+          4
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          16
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "safe": 6,
+      "safeEdges": 8,
+      "minSafeReach": 1,
+      "minReach": 50,
+      "maxMinSteps": 8,
+      "meanSteps": 3.893
+    },
+    {
+      "at": "2026-12-20T00:52:42+08:00",
+      "version": "0.9.4",
+      "zones": 66,
+      "edgeDirected": 282,
+      "oneWay": 0,
+      "ringDistribution": [
+        [
+          0,
+          4
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          2,
+          16
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          4,
+          15
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          6,
+          4
+        ]
+      ],
+      "safe": 6,
+      "safeEdges": 8,
+      "minSafeReach": 1,
+      "minReach": 66,
+      "maxMinSteps": 13,
+      "meanSteps": 4.651
+    },
+    {
+      "oldZonesRetained": 50,
+      "removed": 0,
+      "added": 66,
+      "oldOldAdded": 0,
+      "oldCostChanged": 0
+    }
+  ],
+  "safeComponents": {
+    "t": "2026-12-20T00:53:00+08:00",
+    "counts": [
+      1,
+      5
+    ]
+  },
+  "snapshots": [
+    {
+      "t": "2026-12-20T00:51:26+08:00",
+      "v": "0.9.4",
+      "players": 97,
+      "npcs": 157,
+      "zones": 66,
+      "pools": 0,
+      "actors": 23,
+      "ledger": {
+        "actors_stones": 34220,
+        "orgs_treasury": 198626,
+        "places_vault": 0,
+        "beast_stones": 700,
+        "contracts_escrow": 4411,
+        "starter_bound": 8389,
+        "unbound_total": 229568,
+        "expected_total": 237957,
+        "valid_balances": true,
+        "vein_minted": 25541,
+        "energy_burned": 90,
+        "initial_supply": 214650,
+        "total_minted": 40781,
+        "total_burned": 17474,
+        "live_total": 237957,
+        "diff": 0,
+        "conserved": true
+      }
+    },
+    {
+      "t": "2026-12-20T00:51:49+08:00",
+      "v": "0.9.4",
+      "players": 97,
+      "npcs": 157,
+      "zones": 66,
+      "pools": 0,
+      "actors": 23,
+      "ledger": {
+        "actors_stones": 34252,
+        "orgs_treasury": 198626,
+        "places_vault": 0,
+        "beast_stones": 700,
+        "contracts_escrow": 4411,
+        "starter_bound": 8389,
+        "unbound_total": 229600,
+        "expected_total": 237989,
+        "valid_balances": true,
+        "vein_minted": 25573,
+        "energy_burned": 90,
+        "initial_supply": 214650,
+        "total_minted": 40813,
+        "total_burned": 17474,
+        "live_total": 237989,
+        "diff": 0,
+        "conserved": true
+      }
+    }
+  ],
+  "marketSamples": [
+    {
+      "time": "2026-12-19 20:26（缓存修改时间）",
+      "rows": 476,
+      "unique": 476,
+      "opened": 476,
+      "kinds": {
+        "buy": 346,
+        "sell": 130
+      },
+      "zones": 24,
+      "creators": 108,
+      "num_top": 84,
+      "escrow": 4521,
+      "buy": {
+        "items": 29,
+        "top": [
+          [
+            "talisman_paper",
+            45
+          ],
+          [
+            "bruise_powder",
+            31
+          ],
+          [
+            "rune_brush",
+            28
+          ],
+          [
+            "tea_leaf",
+            25
+          ],
+          [
+            "qi_pill",
+            21
+          ]
+        ],
+        "spirit_herb": [
+          21,
+          4,
+          8
+        ],
+        "qi_pill": [
+          21,
+          15,
+          29
+        ],
+        "talisman_paper": [
+          45,
+          3,
+          11
+        ]
+      },
+      "sell": {
+        "items": 20,
+        "top": [
+          [
+            "mystery_pill",
+            34
+          ],
+          [
+            "mystery_relic",
+            28
+          ],
+          [
+            "glow_kelp",
+            21
+          ],
+          [
+            "demon_core",
+            12
+          ],
+          [
+            "spirit_ore",
+            7
+          ]
+        ]
+      }
+    },
+    {
+      "time": "2026-12-19 21:52:46（缓存内标注）",
+      "rows": 520,
+      "unique": 520,
+      "opened": 520,
+      "kinds": {
+        "buy": 360,
+        "sell": 159,
+        "bounty": 1
+      },
+      "zones": 26,
+      "creators": 122,
+      "num_top": 85,
+      "escrow": 4843,
+      "buy": {
+        "items": 29,
+        "top": [
+          [
+            "talisman_paper",
+            49
+          ],
+          [
+            "bruise_powder",
+            41
+          ],
+          [
+            "rune_brush",
+            27
+          ],
+          [
+            "tea_leaf",
+            23
+          ],
+          [
+            "spirit_ore",
+            20
+          ]
+        ],
+        "spirit_herb": [
+          17,
+          3,
+          8
+        ],
+        "qi_pill": [
+          19,
+          15,
+          26
+        ],
+        "talisman_paper": [
+          49,
+          3,
+          10
+        ]
+      },
+      "sell": {
+        "items": 24,
+        "top": [
+          [
+            "mystery_pill",
+            38
+          ],
+          [
+            "mystery_relic",
+            34
+          ],
+          [
+            "demon_core",
+            26
+          ],
+          [
+            "glow_kelp",
+            23
+          ],
+          [
+            "spirit_ore",
+            7
+          ]
+        ]
+      }
+    },
+    {
+      "time": "2026-12-20 00:50:39–00:51:35（33 页）",
+      "rows": 652,
+      "unique": 652,
+      "opened": 652,
+      "kinds": {
+        "sell": 291,
+        "buy": 358,
+        "bounty": 3
+      },
+      "zones": 26,
+      "creators": 141,
+      "num_top": 87,
+      "escrow": 4412,
+      "buy": {
+        "items": 32,
+        "top": [
+          [
+            "talisman_paper",
+            40
+          ],
+          [
+            "bruise_powder",
+            39
+          ],
+          [
+            "rune_brush",
+            27
+          ],
+          [
+            "tea_leaf",
+            23
+          ],
+          [
+            "qi_pill",
+            22
+          ]
+        ],
+        "spirit_herb": [
+          19,
+          3,
+          8
+        ],
+        "qi_pill": [
+          22,
+          18,
+          23
+        ],
+        "talisman_paper": [
+          40,
+          3,
+          10
+        ]
+      },
+      "sell": {
+        "items": 42,
+        "top": [
+          [
+            "demon_core",
+            57
+          ],
+          [
+            "mystery_pill",
+            52
+          ],
+          [
+            "mystery_relic",
+            44
+          ],
+          [
+            "glow_kelp",
+            38
+          ],
+          [
+            "spirit_ore",
+            19
+          ]
+        ],
+        "talisman_paper": [
+          2,
+          6,
+          6
+        ]
+      }
+    }
+  ],
+  "marketSharedIdCounts": {
+    "AB": 405,
+    "BC": 434,
+    "AC": 360
+  }
+}
